@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Applies every migration to a throwaway Postgres 16 container and runs the SQL
+# test files. Requires Docker. Usage: npm run test:db
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+NAME=gks-db-test
+docker rm -f "$NAME" >/dev/null 2>&1 || true
+docker run -d --name "$NAME" -e POSTGRES_PASSWORD=postgres postgres:16-alpine >/dev/null
+trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+
+# TCP check: the image's init-time temporary server only listens on the unix socket.
+for _ in $(seq 1 60); do
+  docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -q && break
+  sleep 1
+done
+
+run_sql() { docker exec -i "$NAME" psql -h 127.0.0.1 -U postgres -X -q -o /dev/null -v ON_ERROR_STOP=1 "$@"; }
+
+echo "== shim"; run_sql < tests/db/00_supabase_shim.sql
+for f in supabase/migrations/*.sql; do echo "== migrate $f"; run_sql < "$f"; done
+for f in tests/db/*.test.sql; do echo "== test $f"; run_sql < "$f"; done
+echo "ALL DB TESTS PASSED"
