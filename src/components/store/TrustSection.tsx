@@ -5,23 +5,23 @@ export const TrustSection: React.FC = () => {
   const pillars = [
     {
       icon: <Droplets className="w-6 h-6 text-brand-green" />,
-      title: 'Wooden Kohlu Cold-Pressed',
-      desc: 'Extracted slowly at room temperature without synthetic solvents, chemical bleaching, or artificial preservatives.',
+      title: 'Live Stock Levels',
+      desc: 'You only see what is actually available. Items are held for you while you pay, so they never run out mid-checkout.',
     },
     {
       icon: <Sprout className="w-6 h-6 text-brand-green" />,
-      title: 'Traditional Sourcing',
-      desc: 'Direct partnerships with multi-generational organic farming clusters across Rajasthan, MP, and Karnataka.',
+      title: 'Secure Payments',
+      desc: 'UPI, cards and net banking through Razorpay. Your order is confirmed only after the payment is verified.',
     },
     {
       icon: <Sparkles className="w-6 h-6 text-brand-green" />,
-      title: 'Zero Chemical Polish',
-      desc: 'Pulses and rice remain naturally unpolished, preserving authentic dietary fiber, vitamins, and earthy aroma.',
+      title: 'Track Every Order',
+      desc: 'Follow your order from confirmation to doorstep, and see your full order history any time.',
     },
     {
       icon: <HeartHandshake className="w-6 h-6 text-brand-green" />,
-      title: 'Responsible Packaging',
-      desc: 'Glass bottles and food-grade tins for pure edible oils and A2 ghee to prevent microplastic contamination.',
+      title: 'Fair, Clear Pricing',
+      desc: 'MRP and selling price shown on every pack, with delivery charges shown before you pay.',
     },
   ];
 

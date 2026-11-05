@@ -9,7 +9,12 @@ export const BottomNav: React.FC = () => {
     setSelectedCategory,
     setSearchQuery,
     orders,
-    setTrackingOrderId
+    setTrackingOrderId,
+    userId,
+    isStaff,
+    setIsSignInOpen,
+    signOut,
+    showToast
   } = useStore();
 
   return (
@@ -68,8 +73,10 @@ export const BottomNav: React.FC = () => {
         onClick={() => {
           if (orders.length > 0) {
             setTrackingOrderId(orders[0].id);
+          } else if (!userId) {
+            setIsSignInOpen(true);
           } else {
-            setActiveView('admin');
+            showToast('No orders yet', 'info');
           }
         }}
         className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-brand-muted hover:text-brand-green relative transition-colors"
@@ -85,13 +92,17 @@ export const BottomNav: React.FC = () => {
 
       {/* Admin */}
       <button
-        onClick={() => setActiveView(activeView === 'admin' ? 'store' : 'admin')}
+        onClick={() => {
+          if (isStaff) setActiveView(activeView === 'admin' ? 'store' : 'admin');
+          else if (!userId) setIsSignInOpen(true);
+          else if (confirm('Sign out?')) signOut();
+        }}
         className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition-colors ${
           activeView === 'admin' ? 'text-brand-green font-bold' : 'text-brand-muted font-medium'
         }`}
       >
         <ShieldCheck className="w-5 h-5" />
-        <span className="text-[10px]">Admin</span>
+        <span className="text-[10px]">{isStaff ? 'Admin' : userId ? 'Account' : 'Sign in'}</span>
       </button>
     </nav>
   );

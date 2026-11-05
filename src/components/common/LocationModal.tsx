@@ -66,7 +66,7 @@ export const LocationModal: React.FC = () => {
             </div>
             <div>
               <h3 className="text-base font-bold text-brand-dark leading-tight">Choose Delivery Location</h3>
-              <p className="text-xs text-brand-muted">Check organic delivery availability</p>
+              <p className="text-xs text-brand-muted">Check delivery availability</p>
             </div>
           </div>
           <button 
@@ -114,7 +114,7 @@ export const LocationModal: React.FC = () => {
             {verificationStatus === 'unserviceable' && (
               <div className="mt-2.5 p-2.5 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2 text-amber-800 text-xs font-medium">
                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Currently out of reach for instant delivery. Pick from serviceable demo zones below:</span>
+                <span>We do not deliver here yet. We currently deliver to these PIN codes:</span>
               </div>
             )}
           </div>
@@ -135,7 +135,7 @@ export const LocationModal: React.FC = () => {
           {/* Quick Serviceable Hubs */}
           <div>
             <span className="text-xs font-bold text-brand-muted block mb-2">
-              Select Demo Serviceable Zones:
+              We currently deliver to:
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {popularZones.map((zone) => (

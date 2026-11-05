@@ -23,20 +23,40 @@ export const OrderTrackingModal: React.FC = () => {
     setTrackingOrderId, 
     orders, 
     getOrderById,
-    settings 
+    settings,
+    userId,
+    setIsSignInOpen,
+    cancelOrder
   } = useStore();
 
   const [searchIdInput, setSearchIdInput] = useState('');
 
   if (!trackingOrderId) return null;
 
-  const currentOrder = getOrderById(trackingOrderId) || orders[0];
+  const currentOrder = getOrderById(trackingOrderId);
 
-  if (!currentOrder) return null;
+  if (!currentOrder) {
+    return (
+      <div onClick={() => setTrackingOrderId(null)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-3 border border-brand-border">
+          <h3 className="text-base font-black text-brand-dark">{orders.length ? `Order #${trackingOrderId} not found` : 'No orders to show'}</h3>
+          <p className="text-xs text-brand-muted">
+            {userId ? 'Orders placed with this account appear here.' : 'Sign in with the email you used at checkout to see your orders.'}
+          </p>
+          <div className="flex gap-2 justify-center">
+            {!userId && (
+              <button onClick={() => { setTrackingOrderId(null); setIsSignInOpen(true); }} className="px-4 py-2 bg-brand-green text-white rounded-xl text-xs font-black">Sign in</button>
+            )}
+            <button onClick={() => setTrackingOrderId(null)} className="px-4 py-2 bg-brand-bg border border-brand-border rounded-xl text-xs font-bold">Close</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const steps: { key: OrderStatus; label: string; desc: string }[] = [
-    { key: 'Order Placed', label: 'Order Placed', desc: 'Received & verified' },
-    { key: 'Confirmed', label: 'Order Confirmed', desc: 'Farm warehouse notified' },
+    { key: 'Awaiting Payment', label: 'Order Placed', desc: 'Waiting for payment confirmation' },
+    { key: 'Confirmed', label: 'Payment Received & Confirmed', desc: 'Verified with Razorpay' },
     { key: 'Preparing', label: 'Packing & Quality Check', desc: 'Safe tamper-proof packing' },
     { key: 'Ready for Dispatch', label: 'Ready for Dispatch', desc: 'Handed to delivery partner' },
     { key: 'Out for Delivery', label: 'Out for Delivery', desc: 'Partner on the way to your door' },
@@ -44,7 +64,7 @@ export const OrderTrackingModal: React.FC = () => {
   ];
 
   const getStepIndex = (status: OrderStatus) => {
-    if (status === 'Cancelled') return -1;
+    if (status === 'Cancelled' || status === 'Expired' || status === 'Payment Failed') return -1;
     return steps.findIndex((s) => s.key === status);
   };
 
@@ -114,7 +134,34 @@ export const OrderTrackingModal: React.FC = () => {
           </div>
 
           {/* Delivery Estimate Card */}
-          {currentOrder.status !== 'Cancelled' && currentOrder.status !== 'Delivered' && (
+          {currentOrder.status === 'Awaiting Payment' && (
+            <div className="p-4 bg-amber-50 rounded-2xl border border-amber-300 text-amber-900 text-xs space-y-2">
+              <p className="font-bold">Payment not confirmed yet.</p>
+              <p className="text-[11px]">
+                If money was deducted, this updates automatically within a few minutes.
+                {currentOrder.reservationExpiresAt && ` Unpaid items are held until ${new Date(currentOrder.reservationExpiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`}
+              </p>
+              <button
+                onClick={() => { if (confirm('Cancel this unpaid order?')) cancelOrder(currentOrder.id, 'Cancelled by customer before payment'); }}
+                className="px-3 py-1.5 bg-white border border-amber-300 rounded-lg font-bold text-[11px]"
+              >
+                Cancel unpaid order
+              </button>
+            </div>
+          )}
+
+          {currentOrder.status === 'Expired' && (
+            <div className="p-4 bg-gray-50 rounded-2xl border border-gray-200 text-gray-800 text-xs">
+              <p className="font-bold">Payment was not completed in time, so this order was released.</p>
+              <p className="text-[11px] mt-0.5">
+                {currentOrder.paymentStatus === 'Paid'
+                  ? 'Your payment arrived late; the store will contact you or refund it.'
+                  : 'No money was taken for this order. You can order again anytime.'}
+              </p>
+            </div>
+          )}
+
+          {['Confirmed', 'Preparing', 'Ready for Dispatch', 'Out for Delivery'].includes(currentOrder.status) && settings.estimatedDeliveryTime && (
             <div className="p-4 bg-brand-yellowPale rounded-2xl border border-brand-yellow flex items-center justify-between">
               <div>
                 <span className="text-[10px] uppercase font-black text-brand-greenDark tracking-wider">
@@ -125,7 +172,7 @@ export const OrderTrackingModal: React.FC = () => {
                   <span>Arriving in {settings.estimatedDeliveryTime}</span>
                 </h4>
                 <p className="text-xs text-brand-muted mt-0.5 font-medium">
-                  Freshly picked from our local depot hub
+                  Estimated by the store; actual time may vary
                 </p>
               </div>
 
@@ -149,9 +196,10 @@ export const OrderTrackingModal: React.FC = () => {
             <div className="p-4 bg-red-50 rounded-2xl border border-red-200 text-red-900 text-xs font-medium flex items-center gap-3">
               <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
               <div>
-                <p className="font-bold">This demo order was marked as Cancelled.</p>
+                <p className="font-bold">This order was cancelled.</p>
                 <p className="text-[11px] text-red-700 mt-0.5">
-                  All items have been restored to available inventory. Refund status: {currentOrder.paymentStatus}.
+                  Payment status: {currentOrder.paymentStatus}.
+                  {currentOrder.paymentStatus === 'Paid' && ' A refund will be issued to your original payment method.'}
                 </p>
               </div>
             </div>

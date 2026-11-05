@@ -46,10 +46,10 @@ export const WhatsAppTab: React.FC = () => {
         <ShieldAlert className="w-5 h-5 text-brand-green shrink-0" />
         <div>
           <span className="font-black text-brand-green block">
-            DEMO MODE — Automated WhatsApp API Not Connected
+            Manual sending — WhatsApp Business API not connected
           </span>
           <p className="text-[11px] text-emerald-800 mt-0.5">
-            This module simulates how transactional order receipts will look and feel. You can click "Open in WhatsApp" to launch a pre-filled chat in WhatsApp Web for live presentation.
+            Ready-to-send confirmation messages for paid orders. Nothing is sent automatically: click "Open in WhatsApp" to send it from your own WhatsApp.
           </p>
         </div>
       </div>
@@ -69,7 +69,7 @@ export const WhatsAppTab: React.FC = () => {
             <div className="py-12 text-center text-xs text-brand-muted">
               <MessageSquare className="w-8 h-8 text-gray-300 mx-auto mb-2" />
               <p>No orders placed yet.</p>
-              <p className="text-[11px] mt-1">Place a demo order in the storefront to simulate instant WhatsApp triggers!</p>
+              <p className="text-[11px] mt-1">Paid online orders will appear here.</p>
             </div>
           ) : (
             <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
@@ -110,7 +110,7 @@ export const WhatsAppTab: React.FC = () => {
           )}
         </div>
 
-        {/* Right: Realistic WhatsApp Chat Simulator */}
+        {/* Right: message preview */}
         <div className="lg:col-span-7 flex flex-col">
           {activeNotif ? (
             <div className="bg-[#EFEAE2] rounded-3xl border border-brand-border overflow-hidden shadow-md flex flex-col h-full">
@@ -172,7 +172,7 @@ export const WhatsAppTab: React.FC = () => {
                 <input
                   type="text"
                   disabled
-                  placeholder="Demo automated trigger message (read only)"
+                  placeholder="Order confirmation message (read only)"
                   className="flex-1 px-3 py-2 bg-white rounded-xl text-xs text-gray-500 outline-none border border-gray-200"
                 />
                 <button

@@ -29,7 +29,7 @@ export const StoreView: React.FC = () => {
     setActiveOfferFilter
   } = useStore();
 
-  const [sortBy, setSortBy] = useState<'popularity' | 'price-asc' | 'price-desc' | 'rating'>('popularity');
+  const [sortBy, setSortBy] = useState<'popularity' | 'price-asc' | 'price-desc'>('popularity');
   const [inStockOnly, setInStockOnly] = useState(false);
 
   // Active Offer Details
@@ -91,8 +91,8 @@ export const StoreView: React.FC = () => {
 
       if (sortBy === 'price-asc') return aPrice - bPrice;
       if (sortBy === 'price-desc') return bPrice - aPrice;
-      if (sortBy === 'rating') return b.rating - a.rating;
-      return b.ratingCount - a.ratingCount; // popularity
+      // "Popularity": featured first, then the owner's catalogue order (no review data exists).
+      return Number(b.isFeatured) - Number(a.isFeatured) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
     });
   }, [products, selectedCategory, searchQuery, inStockOnly, sortBy, activeOffer]);
 
@@ -252,7 +252,6 @@ export const StoreView: React.FC = () => {
                 <option value="popularity">Popularity</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
-                <option value="rating">Customer Rating</option>
               </select>
               <ArrowUpDown className="w-3 h-3 text-brand-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>

@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useStore } from '../../context/StoreContext';
-import { Product, ProductVariant, OfflineSale, OfflineSaleItem } from '../../types';
+import { Product, ProductVariant, OfflineSale, OfflineSaleItem, StoreSettings } from '../../types';
 import { CATEGORIES } from '../../data/mockData';
+import { createPosSale, newKey, type PosMethod } from '../../services/orders';
 import {
   Search,
   Plus,
@@ -29,7 +30,7 @@ import {
 } from 'lucide-react';
 
 export const PosTab: React.FC = () => {
-  const { products, offlineSales, createOfflineSale, settings, showToast } = useStore();
+  const { products, offlineSales, settings, showToast, refreshOrders, refreshCatalogue, cancelOrder, isOwner } = useStore();
 
   // Active view: terminal or history
   const [activeSubTab, setActiveSubTab] = useState<'terminal' | 'history'>('terminal');
@@ -46,11 +47,15 @@ export const PosTab: React.FC = () => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerNotes, setCustomerNotes] = useState('');
 
-  // Payment Simulation Modal State
+  // Payment recording modal state
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isPaymentSuccess, setIsPaymentSuccess] = useState(false);
   const [completedSale, setCompletedSale] = useState<OfflineSale | null>(null);
-  const [isLinkCopied, setIsLinkCopied] = useState(false);
+  const [payMethod, setPayMethod] = useState<PosMethod>('cash');
+  const [payReference, setPayReference] = useState('');
+  const [isRecording, setIsRecording] = useState(false);
+  // One idempotency key per bill: a retried "Record sale" can never deduct stock twice.
+  const [billKey, setBillKey] = useState(() => newKey());
 
   // Receipt Modal State (for viewing historical or just completed receipt)
   const [receiptToView, setReceiptToView] = useState<OfflineSale | null>(null);
@@ -166,7 +171,7 @@ export const PosTab: React.FC = () => {
     setCustomerNotes('');
   };
 
-  // Open simulated payment modal
+  // Open the payment recording modal
   const handleProceedToPayment = () => {
     if (posCart.length === 0) {
       showToast('Please add items to the bill first', 'warning');
@@ -177,49 +182,69 @@ export const PosTab: React.FC = () => {
     setIsPaymentModalOpen(true);
   };
 
-  // Simulate payment completion
-  const handleSimulatePaymentSuccess = () => {
-    const sale = createOfflineSale({
-      customerName: customerName.trim() || 'Walk-in Customer',
-      customerPhone: customerPhone.trim() || undefined,
-      items: [...posCart],
-      subtotal: cartSubtotal,
-      discount: 0,
-      totalAmount: cartSubtotal,
-      paymentMethod: 'UPI / QR (Online)',
-      paymentStatus: 'Paid (Simulated)',
-      orderSource: 'Offline / POS',
-      notes: customerNotes.trim() || undefined,
-    });
+  const methodLabel: Record<PosMethod, string> = { cash: 'Cash', offline_upi: 'Offline UPI', offline_card: 'Offline Card' };
 
-    setCompletedSale(sale);
-    setIsPaymentSuccess(true);
-    // Clear POS cart after successful billing
-    clearPosCart();
+  // Records a payment the staff member has already collected at the counter.
+  const handleRecordSale = async () => {
+    if (payMethod !== 'cash' && !payReference.trim()) {
+      showToast('Enter the UPI / card transaction reference', 'warning');
+      return;
+    }
+    setIsRecording(true);
+    try {
+      const res = await createPosSale({
+        items: posCart.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
+        method: payMethod,
+        reference: payReference.trim(),
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        note: customerNotes.trim(),
+        idempotencyKey: billKey,
+      });
+      const total = res.total_paise / 100;
+      if (Math.abs(total - cartSubtotal) > 0.001) {
+        showToast(`Price updated by server: bill total is ₹${total}`, 'warning');
+      }
+      setCompletedSale({
+        id: res.order_number, dbId: res.order_id, createdAt: new Date().toISOString(),
+        customerName: customerName.trim() || 'Walk-in Customer', customerPhone: customerPhone.trim() || undefined,
+        notes: customerNotes.trim() || undefined, items: [...posCart], subtotal: total, discount: 0, totalAmount: total,
+        paymentMethod: methodLabel[payMethod], paymentStatus: 'Paid', orderSource: 'Offline / POS',
+        referenceId: payReference.trim() || undefined,
+      });
+      setIsPaymentSuccess(true);
+      showToast(`Bill #${res.order_number} recorded`, 'success');
+      clearPosCart();
+      setPayReference('');
+      setBillKey(newKey());
+      refreshOrders();
+      refreshCatalogue();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not record the sale', 'error');
+      refreshCatalogue();
+    } finally {
+      setIsRecording(false);
+    }
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(
-      `https://gaonkisugandh.com/pay?bill=${completedSale?.id || 'POS-DEMO'}&amount=${cartSubtotal}`
-    );
-    setIsLinkCopied(true);
-    showToast('Simulated payment link copied to clipboard', 'success');
-    setTimeout(() => setIsLinkCopied(false), 2000);
+  const handleReverseSale = (sale: OfflineSale) => {
+    const reason = prompt(`Reverse bill #${sale.id}? Stock goes back and the payment is marked refunded (hand the money back to the customer).\n\nReason:`, 'Customer return');
+    if (reason !== null) cancelOrder(sale.id, reason || 'POS sale reversed');
   };
 
   // Metrics for offline sales
   const todayOfflineSales = useMemo(() => {
     const todayStr = new Date().toDateString();
-    return offlineSales.filter((s) => new Date(s.createdAt).toDateString() === todayStr);
+    return offlineSales.filter((s) => s.paymentStatus === 'Paid' && new Date(s.createdAt).toDateString() === todayStr);
   }, [offlineSales]);
 
   const totalOfflineRevenue = useMemo(() => {
-    return offlineSales.reduce((sum, s) => sum + s.totalAmount, 0);
+    return offlineSales.filter((s) => s.paymentStatus === 'Paid').reduce((sum, s) => sum + s.totalAmount, 0);
   }, [offlineSales]);
 
   const avgTicketSize = useMemo(() => {
-    if (offlineSales.length === 0) return 0;
-    return Math.round(totalOfflineRevenue / offlineSales.length);
+    const paid = offlineSales.filter((s) => s.paymentStatus === 'Paid').length;
+    return paid === 0 ? 0 : Math.round(totalOfflineRevenue / paid);
   }, [offlineSales, totalOfflineRevenue]);
 
   return (
@@ -236,7 +261,7 @@ export const PosTab: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-brand-muted mt-0.5">
-            Create instant in-store walk-in bills, simulate dynamic UPI QR payments, and print tax receipts.
+            Bill walk-in customers, record cash, UPI or card payments, and print receipts.
           </p>
         </div>
 
@@ -627,10 +652,6 @@ export const PosTab: React.FC = () => {
                       <span>Total Items:</span>
                       <span className="font-bold text-brand-dark">{cartItemsCount} units</span>
                     </div>
-                    <div className="flex justify-between text-brand-muted font-medium">
-                      <span>Organic Tax (GST Exempt):</span>
-                      <span className="font-bold text-emerald-700">₹0 (Exempt)</span>
-                    </div>
                     <div className="flex justify-between text-base font-black text-brand-dark pt-1 border-t border-dashed border-brand-border">
                       <span>Grand Total:</span>
                       <span className="text-xl text-brand-green">₹{cartSubtotal}</span>
@@ -641,8 +662,8 @@ export const PosTab: React.FC = () => {
                     onClick={handleProceedToPayment}
                     className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
                   >
-                    <QrColorIcon />
-                    <span>Pay ₹{cartSubtotal} via UPI QR / Link</span>
+                    <IndianRupee className="w-4 h-4 text-brand-yellow shrink-0" />
+                    <span>Collect ₹{cartSubtotal} & record payment</span>
                     <ArrowRight className="w-4 h-4 ml-1" />
                   </button>
                 </div>
@@ -724,9 +745,11 @@ export const PosTab: React.FC = () => {
                       </td>
                       <td className="py-3 px-4 font-black text-brand-dark">₹{sale.totalAmount}</td>
                       <td className="py-3 px-4">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>{sale.paymentStatus}</span>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          sale.paymentStatus === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
+                        }`}>
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>{sale.paymentStatus} · {sale.paymentMethod}</span>
                         </span>
                       </td>
                       <td className="py-3 px-4">
@@ -742,6 +765,16 @@ export const PosTab: React.FC = () => {
                           <Printer className="w-3.5 h-3.5" />
                           <span>Print Receipt</span>
                         </button>
+                        {sale.paymentStatus === 'Paid' && (
+                          <button
+                            onClick={() => handleReverseSale(sale)}
+                            className="ml-1.5 px-3 py-1.5 bg-white hover:bg-red-50 border border-red-200 rounded-xl text-xs font-bold text-red-600 inline-flex items-center gap-1.5"
+                            title="Audited reversal: restocks items and records an offline refund"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Reverse</span>
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -752,96 +785,73 @@ export const PosTab: React.FC = () => {
         </div>
       )}
 
-      {/* Simulated UPI & QR Payment Modal */}
+      {/* Record counter payment */}
       {isPaymentModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white w-full max-w-md rounded-3xl border border-brand-border shadow-2xl overflow-hidden p-6 space-y-5">
+          <div className="bg-white w-full max-w-md rounded-3xl border border-brand-border shadow-2xl overflow-hidden p-6 space-y-5" role="dialog" aria-modal="true" aria-labelledby="pos-pay-title">
             {!isPaymentSuccess ? (
               <>
                 <div className="flex items-center justify-between border-b border-brand-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">🌿</span>
-                    <div>
-                      <h4 className="font-black text-brand-dark text-base">
-                        Simulated Dynamic UPI QR
-                      </h4>
-                      <p className="text-[11px] text-brand-muted">Gaon Ki Sugandh POS Counter</p>
-                    </div>
+                  <div>
+                    <h4 id="pos-pay-title" className="font-black text-brand-dark text-base">Record counter payment</h4>
+                    <p className="text-[11px] text-brand-muted">Collect the money first, then record how it was paid.</p>
                   </div>
                   <button
                     onClick={() => setIsPaymentModalOpen(false)}
+                    disabled={isRecording}
+                    aria-label="Close"
                     className="p-1 rounded-lg text-brand-muted hover:text-brand-dark hover:bg-brand-bg"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                {/* Amount Box */}
                 <div className="text-center bg-gradient-to-br from-emerald-50 via-brand-yellowPale to-emerald-50 p-4 rounded-2xl border border-brand-green/30">
-                  <span className="text-xs font-bold text-brand-muted uppercase">
-                    Amount to Collect
-                  </span>
-                  <div className="text-3xl font-black text-brand-dark tracking-tight mt-0.5">
-                    ₹{cartSubtotal}
-                  </div>
+                  <span className="text-xs font-bold text-brand-muted uppercase">Amount to Collect</span>
+                  <div className="text-3xl font-black text-brand-dark tracking-tight mt-0.5">₹{cartSubtotal}</div>
                   <div className="text-[11px] text-brand-green font-bold mt-1">
-                    {cartItemsCount} organic products · Cashless Bill
+                    {cartItemsCount} items · final amount is confirmed by the server
                   </div>
                 </div>
 
-                {/* Simulated QR Visual */}
-                <div className="flex flex-col items-center justify-center p-4 bg-white border-2 border-dashed border-brand-border rounded-2xl space-y-3">
-                  <div className="relative p-2 bg-white rounded-xl shadow-xs border border-brand-border">
-                    <SimulatedQrCanvas amount={cartSubtotal} />
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <div className="w-9 h-9 rounded-lg bg-white shadow-md border border-brand-border flex items-center justify-center text-xs font-black text-brand-green">
-                        🌿
-                      </div>
-                    </div>
-                  </div>
+                <fieldset className="space-y-2">
+                  <legend className="text-[10px] font-bold text-brand-muted uppercase mb-1">Payment received by</legend>
+                  {(['cash', 'offline_upi', 'offline_card'] as PosMethod[]).map((m) => (
+                    <label key={m} className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-xs font-bold ${
+                      payMethod === m ? 'border-brand-green bg-brand-greenLight/50' : 'border-brand-border'
+                    }`}>
+                      <span>
+                        {m === 'cash' ? 'Cash' : m === 'offline_upi' ? "UPI to the store's own QR / VPA" : 'Card on the store terminal'}
+                      </span>
+                      <input type="radio" name="pos-method" checked={payMethod === m} onChange={() => setPayMethod(m)} className="accent-brand-green" />
+                    </label>
+                  ))}
+                </fieldset>
 
-                  {/* UPI Badges */}
-                  <div className="flex items-center gap-2 text-[10px] font-extrabold text-brand-muted uppercase">
-                    <span className="px-2 py-0.5 bg-gray-100 rounded">GPay</span>
-                    <span className="px-2 py-0.5 bg-gray-100 rounded">PhonePe</span>
-                    <span className="px-2 py-0.5 bg-gray-100 rounded">Paytm</span>
-                    <span className="px-2 py-0.5 bg-gray-100 rounded">BHIM UPI</span>
-                  </div>
-                </div>
-
-                {/* Copy Simulated Link */}
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold text-brand-muted block uppercase">
-                    Simulate Customer Payment Link:
-                  </span>
-                  <div className="flex items-center gap-1.5">
+                {payMethod !== 'cash' && (
+                  <label className="block text-[10px] font-bold text-brand-muted uppercase">
+                    {payMethod === 'offline_upi' ? 'UPI transaction ID (UTR)' : 'Card terminal approval / reference no.'} *
                     <input
                       type="text"
-                      readOnly
-                      value={`https://gaonkisugandh.com/pay?amount=${cartSubtotal}&merchant=GKS_POS`}
-                      className="flex-1 px-3 py-1.5 bg-brand-bg border border-brand-border rounded-xl text-[11px] text-brand-muted select-all font-mono"
+                      value={payReference}
+                      onChange={(e) => setPayReference(e.target.value)}
+                      maxLength={100}
+                      className="mt-1 w-full px-3 py-2 border border-brand-border rounded-xl text-xs font-mono text-brand-dark normal-case"
                     />
-                    <button
-                      onClick={handleCopyLink}
-                      className="px-3 py-1.5 bg-brand-bg hover:bg-brand-green hover:text-white border border-brand-border rounded-xl text-xs font-bold text-brand-dark flex items-center gap-1 transition-colors"
-                    >
-                      {isLinkCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{isLinkCopied ? 'Copied' : 'Copy'}</span>
-                    </button>
-                  </div>
-                </div>
+                  </label>
+                )}
 
-                {/* Primary Demo Simulation Action */}
-                <div className="pt-2">
+                <div className="pt-1">
                   <button
-                    onClick={handleSimulatePaymentSuccess}
-                    className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-2xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+                    onClick={handleRecordSale}
+                    disabled={isRecording}
+                    className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-2xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
                   >
-                    <Sparkles className="w-4 h-4 text-brand-yellow" />
-                    <span>⚡ Simulate Successful Payment</span>
+                    <ShieldCheck className="w-4 h-4 text-brand-yellow" />
+                    <span>{isRecording ? 'Recording…' : 'Payment received — record sale'}</span>
                   </button>
                   <p className="text-[10px] text-center text-brand-muted mt-2">
-                    Clicking simulates instant customer UPI approval and auto-deducts farm stock.
+                    Stock is deducted and the sale is attributed to you. Mistakes can be reversed from Sales History.
                   </p>
                 </div>
               </>
@@ -852,13 +862,13 @@ export const PosTab: React.FC = () => {
                   <CheckCircle2 className="w-9 h-9" />
                 </div>
                 <div>
-                  <h4 className="text-xl font-black text-brand-dark">Payment Received!</h4>
+                  <h4 className="text-xl font-black text-brand-dark">Sale Recorded</h4>
                   <p className="text-xs text-brand-green font-bold mt-1">
-                    Bill #{completedSale?.id} Completed & Paid
+                    Bill #{completedSale?.id} · {completedSale?.paymentMethod}
                   </p>
-                  <p className="text-[11px] text-brand-muted mt-0.5">
-                    Txn Ref: {completedSale?.referenceId}
-                  </p>
+                  {completedSale?.referenceId && (
+                    <p className="text-[11px] text-brand-muted mt-0.5">Ref: {completedSale.referenceId}</p>
+                  )}
                 </div>
 
                 <div className="bg-brand-bg p-3 rounded-2xl border border-brand-border text-xs text-left space-y-1">
@@ -918,67 +928,10 @@ export const PosTab: React.FC = () => {
   );
 };
 
-// Simulated QR canvas visual using SVG
-const SimulatedQrCanvas: React.FC<{ amount: number }> = ({ amount }) => {
-  return (
-    <svg
-      width="180"
-      height="180"
-      viewBox="0 0 180 180"
-      className="rounded-lg bg-white"
-    >
-      {/* Outer corner finders */}
-      <rect x="10" y="10" width="40" height="40" rx="6" fill="#1b4332" />
-      <rect x="18" y="18" width="24" height="24" rx="2" fill="white" />
-      <rect x="24" y="24" width="12" height="12" rx="1" fill="#1b4332" />
-
-      <rect x="130" y="10" width="40" height="40" rx="6" fill="#1b4332" />
-      <rect x="138" y="18" width="24" height="24" rx="2" fill="white" />
-      <rect x="144" y="24" width="12" height="12" rx="1" fill="#1b4332" />
-
-      <rect x="10" y="130" width="40" height="40" rx="6" fill="#1b4332" />
-      <rect x="18" y="138" width="24" height="24" rx="2" fill="white" />
-      <rect x="24" y="144" width="12" height="12" rx="1" fill="#1b4332" />
-
-      {/* Decorative QR matrix pattern */}
-      <rect x="60" y="15" width="8" height="8" fill="#1b4332" />
-      <rect x="75" y="15" width="8" height="8" fill="#1b4332" />
-      <rect x="90" y="25" width="8" height="8" fill="#1b4332" />
-      <rect x="105" y="15" width="8" height="8" fill="#1b4332" />
-      <rect x="60" y="35" width="8" height="8" fill="#1b4332" />
-      <rect x="80" y="45" width="8" height="8" fill="#1b4332" />
-      <rect x="100" y="40" width="8" height="8" fill="#1b4332" />
-
-      <rect x="15" y="60" width="8" height="8" fill="#1b4332" />
-      <rect x="30" y="70" width="8" height="8" fill="#1b4332" />
-      <rect x="45" y="60" width="8" height="8" fill="#1b4332" />
-      <rect x="15" y="85" width="8" height="8" fill="#1b4332" />
-      <rect x="35" y="100" width="8" height="8" fill="#1b4332" />
-
-      <rect x="135" y="60" width="8" height="8" fill="#1b4332" />
-      <rect x="150" y="75" width="8" height="8" fill="#1b4332" />
-      <rect x="135" y="90" width="8" height="8" fill="#1b4332" />
-      <rect x="155" y="105" width="8" height="8" fill="#1b4332" />
-
-      <rect x="60" y="135" width="8" height="8" fill="#1b4332" />
-      <rect x="80" y="145" width="8" height="8" fill="#1b4332" />
-      <rect x="100" y="135" width="8" height="8" fill="#1b4332" />
-      <rect x="135" y="140" width="8" height="8" fill="#1b4332" />
-      <rect x="150" y="155" width="8" height="8" fill="#1b4332" />
-      <rect x="70" y="160" width="8" height="8" fill="#1b4332" />
-      <rect x="110" y="160" width="8" height="8" fill="#1b4332" />
-    </svg>
-  );
-};
-
-const QrColorIcon: React.FC = () => (
-  <QrCode className="w-4 h-4 text-brand-yellow shrink-0" />
-);
-
 // Thermal / POS Invoice Modal
 const PrintableReceiptModal: React.FC<{
   sale: OfflineSale;
-  storeSettings: any;
+  storeSettings: StoreSettings;
   onClose: () => void;
 }> = ({ sale, storeSettings, onClose }) => {
   const handlePrint = () => {
@@ -1012,13 +965,12 @@ const PrintableReceiptModal: React.FC<{
             <h3 className="text-base font-black tracking-tight text-gray-900 uppercase">
               {storeSettings.storeName || 'GAON KI SUGANDH'}
             </h3>
-            <p className="text-[10px] text-gray-600 font-sans">
-              100% Pure Organic & Traditional Village Harvest
-            </p>
-            <p className="text-[9px] text-gray-500 font-sans">
-              Bundelkhand Agro Hub · WhatsApp: +91 98765 43210
-            </p>
-            <p className="text-[9px] text-gray-500 font-sans">FSSAI Lic: 12723999000142</p>
+            {storeSettings.storeAddress && (
+              <p className="text-[9px] text-gray-500 font-sans">{storeSettings.storeAddress}</p>
+            )}
+            {storeSettings.contactNumber && (
+              <p className="text-[9px] text-gray-500 font-sans">Phone: {storeSettings.contactNumber}</p>
+            )}
           </div>
 
           {/* Bill Meta */}
@@ -1080,10 +1032,7 @@ const PrintableReceiptModal: React.FC<{
               <span>SUBTOTAL:</span>
               <span className="font-bold">₹{sale.totalAmount}</span>
             </div>
-            <div className="flex justify-between text-gray-600">
-              <span>GST (Organic Unbranded Exemption):</span>
-              <span>₹0.00</span>
-            </div>
+            <div className="text-[10px] text-gray-500">Prices inclusive of applicable taxes.</div>
             <div className="flex justify-between text-sm font-black text-gray-900 pt-1 border-t border-gray-300">
               <span>NET PAYABLE:</span>
               <span>₹{sale.totalAmount}</span>
@@ -1094,15 +1043,14 @@ const PrintableReceiptModal: React.FC<{
           <div className="text-[10px] text-gray-600 space-y-0.5 text-center">
             <div>MODE: {sale.paymentMethod}</div>
             {sale.referenceId && <div>REF: {sale.referenceId}</div>}
-            <div className="font-bold text-emerald-800 uppercase mt-1">
-              ✓ PAYMENT RECEIVED IN FULL
+            <div className={`font-bold uppercase mt-1 ${sale.paymentStatus === 'Paid' ? 'text-emerald-800' : 'text-red-700'}`}>
+              {sale.paymentStatus === 'Paid' ? '✓ PAYMENT RECEIVED IN FULL' : 'REVERSED / REFUNDED'}
             </div>
           </div>
 
           {/* Footer Note */}
           <div className="text-center text-[9px] text-gray-500 pt-2 border-t border-dashed border-gray-400 font-sans leading-tight">
-            <p>Thank you for shopping pure & chemical-free!</p>
-            <p>Direct from village farmers to your kitchen table.</p>
+            <p>Thank you for shopping with us!</p>
             <p className="mt-1 font-mono text-[8px]">--- Gaon Ki Sugandh POS ---</p>
           </div>
         </div>

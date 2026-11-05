@@ -26,7 +26,11 @@ export const Header: React.FC = () => {
     activeView,
     setActiveView,
     orders,
-    setTrackingOrderId
+    setTrackingOrderId,
+    userId,
+    isStaff,
+    setIsSignInOpen,
+    signOut
   } = useStore();
 
   return (
@@ -34,19 +38,29 @@ export const Header: React.FC = () => {
       {/* Top Banner ticker */}
       <div className="bg-brand-yellow px-3 sm:px-4 py-1 text-xs text-brand-dark font-medium flex items-center justify-between gap-2 overflow-hidden">
         <div className="flex items-center gap-1.5 sm:gap-2 mx-auto min-w-0 truncate">
-          <span className="inline-block px-1.5 py-0.2 bg-brand-green text-white text-[10px] font-bold rounded shrink-0">
-            DEMO MODE
-          </span>
-          <span className="hidden sm:inline font-semibold shrink-0">Gaon Ki Sugandh:</span>
+          <span className="hidden sm:inline font-semibold shrink-0">{settings.storeName}:</span>
           <span className="truncate">{settings.tagline}</span>
-          <span className="hidden md:inline text-brand-greenDark font-bold shrink-0">• Use code <span className="underline">{settings.promoBannerCode}</span> for ₹50 off!</span>
+          {settings.promoBannerCode && (
+            <span className="hidden md:inline text-brand-greenDark font-bold shrink-0">
+              • Use code <span className="underline">{settings.promoBannerCode}</span>{settings.promoBannerDiscount ? ` for ${settings.promoBannerDiscount}` : ''}
+            </span>
+          )}
         </div>
-        <button
-          onClick={() => setActiveView(activeView === 'store' ? 'admin' : 'store')}
-          className="text-[10px] sm:text-[11px] font-bold text-brand-greenDark hover:text-black flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-full border border-brand-green/30 transition-all shrink-0"
-        >
-          {activeView === 'store' ? '⚡ Open Admin Panel' : '🛒 View Storefront'}
-        </button>
+        {isStaff ? (
+          <button
+            onClick={() => setActiveView(activeView === 'store' ? 'admin' : 'store')}
+            className="text-[10px] sm:text-[11px] font-bold text-brand-greenDark hover:text-black flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-full border border-brand-green/30 transition-all shrink-0"
+          >
+            {activeView === 'store' ? '⚡ Store Admin' : '🛒 View Storefront'}
+          </button>
+        ) : (
+          <button
+            onClick={() => (userId ? signOut() : setIsSignInOpen(true))}
+            className="text-[10px] sm:text-[11px] font-bold text-brand-greenDark hover:text-black flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-full border border-brand-green/30 transition-all shrink-0"
+          >
+            {userId ? 'Sign out' : 'Sign in'}
+          </button>
+        )}
       </div>
 
       {/* Main Header Row */}
@@ -74,7 +88,7 @@ export const Header: React.FC = () => {
                 </span>
               </div>
               <p className="text-[10px] sm:text-xs font-semibold text-brand-muted hidden sm:block">
-                शुद्धता हर घर तक • 100% Organic
+                शुद्धता हर घर तक
               </p>
             </div>
           </div>

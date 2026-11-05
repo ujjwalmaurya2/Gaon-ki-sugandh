@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useStore } from '../../context/StoreContext';
+import { uploadProductImage, imageUrl } from '../../services/store';
 import { Product, ProductVariant, CategoryId } from '../../types';
 import { CATEGORIES } from '../../data/mockData';
 import { 
@@ -20,7 +21,9 @@ import {
 } from 'lucide-react';
 
 export const ProductsTab: React.FC = () => {
-  const { products, addProduct, updateProduct, deleteProduct, renameProduct, showToast } = useStore();
+  const { adminProducts: products, addProduct, updateProduct, deleteProduct, renameProduct, showToast } = useStore();
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -45,6 +48,7 @@ export const ProductsTab: React.FC = () => {
     origin: string;
     description: string;
     image: string;
+    imagePath?: string;
     isFeatured: boolean;
     isAvailable: boolean;
     lowStockThreshold: number;
@@ -53,14 +57,14 @@ export const ProductsTab: React.FC = () => {
     name: '',
     hindiName: '',
     category: 'oils',
-    origin: 'Bundelkhand, MP',
+    origin: '',
     description: '',
-    image: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=600&auto=format&fit=crop&q=80',
+    image: '/products/placeholder.svg',
     isFeatured: false,
     isAvailable: true,
     lowStockThreshold: 10,
     variants: [
-      { id: 'v1', name: '1 Litre', sku: 'GKS-OIL-NEW-1L', sellingPrice: 250, mrp: 300, stock: 25 }
+      { id: 'v1', name: '', sku: '', sellingPrice: 0, mrp: 0, stock: 0 }
     ]
   });
 
@@ -69,21 +73,22 @@ export const ProductsTab: React.FC = () => {
       name: '',
       hindiName: '',
       category: 'oils',
-      origin: 'Rajasthan / MP',
-      description: '100% pure organic village harvest.',
-      image: '/products/cold_pressed_mustard_oil.jpg',
+      origin: '',
+      description: '',
+      image: '/products/placeholder.svg',
+      imagePath: undefined,
       isFeatured: false,
-      isAvailable: true,
+      isAvailable: false, // new products start as drafts until reviewed
       lowStockThreshold: 10,
       variants: [
         {
           id: `v-${Date.now()}`,
-          name: '1 Litre',
-          sku: `GKS-NEW-${Math.floor(100+Math.random()*900)}`,
-          sellingPrice: 200,
-          discountPercent: 50,
-          mrp: 400,
-          stock: 30
+          name: '',
+          sku: '',
+          sellingPrice: 0,
+          discountPercent: 0,
+          mrp: 0,
+          stock: 0
         }
       ]
     });
@@ -99,6 +104,7 @@ export const ProductsTab: React.FC = () => {
       origin: p.origin,
       description: p.description,
       image: p.image,
+      imagePath: p.imagePath,
       isFeatured: p.isFeatured,
       isAvailable: p.isAvailable,
       lowStockThreshold: p.lowStockThreshold,
@@ -154,26 +160,47 @@ export const ProductsTab: React.FC = () => {
     setInlineEditingId(null);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleImageUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const path = await uploadProductImage(file);
+      setFormData((f) => ({ ...f, imagePath: path, image: imageUrl(path) }));
+      showToast('Image uploaded', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Upload failed', 'error');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim()) {
       showToast('Product name is required', 'warning');
       return;
     }
+    if (formData.variants.length === 0) {
+      showToast('Add at least one pack size', 'warning');
+      return;
+    }
+    const bad = formData.variants.find((v) =>
+      !v.name.trim() || !/^[A-Z0-9][A-Z0-9-]{1,49}$/.test(v.sku.trim().toUpperCase()) ||
+      !(v.sellingPrice > 0) || v.mrp < v.sellingPrice || !Number.isInteger(v.stock) || v.stock < 0);
+    if (bad) {
+      showToast('Each pack size needs a name, a SKU (letters, digits, dashes), a price above ₹0, MRP ≥ price and whole-number stock', 'warning');
+      return;
+    }
 
-    if (editingProduct) {
-      updateProduct({
-        ...editingProduct,
-        ...formData,
-      });
+    setIsSaving(true);
+    // imagePath carries a storage path or a bundled /products/... asset; fall back to a typed URL.
+    const data = { ...formData, imagePath: formData.imagePath ?? formData.image };
+    const ok = editingProduct
+      ? await updateProduct({ ...editingProduct, ...data })
+      : await addProduct(data);
+    setIsSaving(false);
+    if (ok) {
       setEditingProduct(null);
-    } else {
-      addProduct({
-        ...formData,
-        rating: 4.8,
-        ratingCount: 15,
-        shelfLife: '12 Months'
-      });
       setIsAddingNew(false);
     }
   };
@@ -584,14 +611,24 @@ export const ProductsTab: React.FC = () => {
                 <label className="block font-bold text-brand-dark mb-1">Image URL (Food Photography)</label>
                 <div className="flex gap-2">
                   <input
-                    type="url"
-                    value={formData.image}
-                    onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                    placeholder="https://images.unsplash.com/..."
+                    type="text"
+                    value={formData.imagePath ?? formData.image}
+                    onChange={(e) => setFormData({ ...formData, image: e.target.value, imagePath: e.target.value })}
+                    placeholder="Upload a photo or paste an image URL"
                     className="flex-1 px-3 py-2 border border-brand-border rounded-xl font-medium outline-none focus:border-brand-green text-[11px]"
                   />
                   <img src={formData.image} alt="Preview" className="w-9 h-9 rounded-lg object-cover bg-gray-100 border border-brand-border shrink-0" />
                 </div>
+                <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-green cursor-pointer">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    disabled={isUploading}
+                    onChange={(e) => handleImageUpload(e.target.files?.[0])}
+                  />
+                  <span>{isUploading ? 'Uploading…' : 'Upload photo (JPEG/PNG/WebP, max 2 MB)'}</span>
+                </label>
               </div>
 
               <div>
@@ -781,9 +818,10 @@ export const ProductsTab: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-brand-green hover:bg-brand-greenDark text-white rounded-xl text-xs font-bold shadow-sm"
+                  disabled={isSaving || isUploading}
+                  className="px-5 py-2 bg-brand-green hover:bg-brand-greenDark text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-50"
                 >
-                  {editingProduct ? 'Save Changes' : 'Create Product'}
+                  {isSaving ? 'Saving…' : editingProduct ? 'Save Changes' : 'Create Product'}
                 </button>
               </div>
             </form>

@@ -50,7 +50,7 @@ export const MobileCategoryScroll: React.FC = () => {
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="w-1.5 h-1.5 rounded-full bg-brand-green animate-pulse shrink-0" />
           <span className="text-[11px] font-black text-brand-dark tracking-tight truncate">
-            Explore Organic Categories
+            Explore Categories
           </span>
         </div>
         {selectedCategory !== 'all' && (
@@ -163,7 +163,7 @@ export const CategoryScroll: React.FC = () => {
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-brand-green animate-ping shrink-0" />
           <h2 className="text-sm sm:text-base font-black text-brand-dark tracking-tight flex items-center gap-1.5 min-w-0">
-            <span className="truncate">Explore Organic Categories</span>
+            <span className="truncate">Explore Categories</span>
             <span className="hidden xs:inline-block text-[10px] font-black uppercase text-brand-green bg-brand-greenLight px-2 py-0.5 rounded-full border border-brand-green/30 shrink-0">
               Live Village Harvest
             </span>

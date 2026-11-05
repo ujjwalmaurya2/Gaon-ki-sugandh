@@ -54,7 +54,7 @@ export const StoreOffersSection: React.FC = () => {
               </span>
             </h3>
             <p className="text-[11px] text-brand-muted font-medium hidden sm:block">
-              Exclusive discounts on authentic village harvest, wood-pressed oils & Vedic essentials.
+              Current offers and discounts from the store.
             </p>
           </div>
         </div>

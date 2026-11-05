@@ -17,20 +17,23 @@ import {
 } from 'lucide-react';
 
 export const OrdersTab: React.FC = () => {
-  const { orders, updateOrderStatus, cancelOrder, setTrackingOrderId } = useStore();
+  const { orders, updateOrderStatus, cancelOrder, setTrackingOrderId, settings } = useStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<Order | null>(null);
 
+  // Fulfilment steps staff may set (forward only; enforced by update_order_status in the DB).
+  const fulfilment: OrderStatus[] = ['Confirmed', 'Preparing', 'Ready for Dispatch', 'Out for Delivery', 'Delivered'];
   const statuses: OrderStatus[] = [
-    'Order Placed',
+    'Awaiting Payment',
     'Confirmed',
     'Preparing',
     'Ready for Dispatch',
     'Out for Delivery',
     'Delivered',
-    'Cancelled'
+    'Cancelled',
+    'Expired'
   ];
 
   // Filtering
@@ -157,7 +160,8 @@ export const OrdersTab: React.FC = () => {
                       <td className="py-3.5 px-4">
                         <span className="text-[11px] font-semibold text-brand-dark block">{order.paymentMethod}</span>
                         <span className={`text-[10px] font-bold ${
-                          order.paymentStatus === 'Refunded (Demo)' ? 'text-red-600' : 'text-emerald-700'
+                          order.paymentStatus === 'Paid' ? 'text-emerald-700'
+                            : order.paymentStatus === 'Pending' ? 'text-amber-700' : 'text-red-600'
                         }`}>
                           {order.paymentStatus}
                         </span>
@@ -168,7 +172,7 @@ export const OrdersTab: React.FC = () => {
                         <select
                           value={order.status}
                           onChange={(e) => updateOrderStatus(order.id, e.target.value as OrderStatus)}
-                          disabled={order.status === 'Cancelled'}
+                          disabled={!fulfilment.includes(order.status) || order.status === 'Delivered'}
                           className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer outline-none transition-colors ${
                             order.status === 'Delivered'
                               ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
@@ -179,7 +183,10 @@ export const OrdersTab: React.FC = () => {
                               : 'bg-brand-bg border-brand-border text-brand-dark'
                           }`}
                         >
-                          {statuses.map((st) => (
+                          {(fulfilment.includes(order.status)
+                            ? fulfilment.slice(fulfilment.indexOf(order.status))
+                            : [order.status]
+                          ).map((st) => (
                             <option key={st} value={st}>{st}</option>
                           ))}
                         </select>
@@ -192,7 +199,7 @@ export const OrdersTab: React.FC = () => {
                           <button
                             onClick={() => setSelectedOrderForInvoice(order)}
                             className="p-1.5 hover:bg-gray-100 text-brand-muted hover:text-brand-dark rounded-lg transition-colors"
-                            title="View / Print Demo Invoice"
+                            title="View / print order summary"
                           >
                             <FileText className="w-4 h-4" />
                           </button>
@@ -207,12 +214,15 @@ export const OrdersTab: React.FC = () => {
                           </button>
 
                           {/* Cancel Order */}
-                          {order.status !== 'Cancelled' && order.status !== 'Delivered' && (
+                          {!['Cancelled', 'Delivered', 'Expired'].includes(order.status) && (
                             <button
                               onClick={() => {
-                                if (confirm(`Cancel demo order #${order.id}? This will automatically restore product stock.`)) {
-                                  cancelOrder(order.id, true);
-                                }
+                                const paid = order.paymentStatus === 'Paid';
+                                const reason = prompt(
+                                  `Cancel order #${order.id}? Stock will be restored.` +
+                                  (paid ? '\n\nThis order is PAID: issue the refund in the Razorpay Dashboard afterwards; it will update here automatically.' : '') +
+                                  '\n\nReason:', paid ? 'Cancelled at customer request' : 'Cancelled by store');
+                                if (reason !== null) cancelOrder(order.id, reason || 'Cancelled by store');
                               }}
                               className="p-1.5 hover:bg-red-50 text-red-500 rounded-lg transition-colors"
                               title="Cancel order and restock inventory"
@@ -239,7 +249,7 @@ export const OrdersTab: React.FC = () => {
             <div className="p-5 border-b border-brand-border flex items-center justify-between bg-brand-bg">
               <div className="flex items-center gap-2">
                 <Printer className="w-5 h-5 text-brand-green" />
-                <h3 className="text-sm font-black text-brand-dark">Demo Tax Invoice #{selectedOrderForInvoice.id}</h3>
+                <h3 className="text-sm font-black text-brand-dark">Order Summary #{selectedOrderForInvoice.id}</h3>
               </div>
               <button
                 onClick={() => setSelectedOrderForInvoice(null)}
@@ -254,9 +264,8 @@ export const OrdersTab: React.FC = () => {
               {/* Store & Customer Info */}
               <div className="flex justify-between border-b border-brand-border pb-4">
                 <div>
-                  <h4 className="font-black text-brand-green text-sm">Gaon Ki Sugandh</h4>
-                  <p className="text-brand-muted text-[10px]">Village Sourcing Hub, DLF Sector 28</p>
-                  <p className="text-brand-muted text-[10px]">GSTIN: 07AAAAA0000A1Z5 (Demo)</p>
+                  <h4 className="font-black text-brand-green text-sm">{settings.storeName}</h4>
+                  <p className="text-brand-muted text-[10px]">{settings.storeAddress}</p>
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-brand-dark">Invoice: #{selectedOrderForInvoice.id}</p>

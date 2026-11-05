@@ -21,6 +21,7 @@ export const SettingsTab: React.FC = () => {
     updateSettings({
       ...form,
       serviceablePincodes: parsedPins,
+      onlineOrderingEnabled: form.onlineOrderingEnabled,
     });
   };
 
@@ -53,6 +54,21 @@ export const SettingsTab: React.FC = () => {
             <Store className="w-4 h-4 text-brand-green" />
             <h3 className="text-sm font-black text-brand-dark">Brand & Store Identity</h3>
           </div>
+
+          <label className={`flex items-center justify-between gap-3 p-3 rounded-xl border font-bold ${
+            form.onlineOrderingEnabled ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-900'
+          }`}>
+            <span>
+              Online ordering is {form.onlineOrderingEnabled ? 'OPEN' : 'CLOSED'}
+              <span className="block text-[10px] font-medium">When closed, customers can browse but checkout is refused by the server.</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={form.onlineOrderingEnabled}
+              onChange={(e) => setForm({ ...form, onlineOrderingEnabled: e.target.checked })}
+              className="w-5 h-5 accent-brand-green"
+            />
+          </label>
 
           <div>
             <label className="block font-bold text-brand-dark mb-1">Store Name</label>

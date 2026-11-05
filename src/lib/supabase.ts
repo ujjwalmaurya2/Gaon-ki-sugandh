@@ -5,14 +5,31 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-export const isBackendConfigured = Boolean(url && anonKey);
+// Startup validation: problems are shown on screen with the fix (see App.tsx).
+export const configProblems: string[] = [];
+if (!url) configProblems.push('VITE_SUPABASE_URL is not set.');
+else if (!/^https?:\/\/[^\s]+$/.test(url)) configProblems.push('VITE_SUPABASE_URL must be a URL like https://<project-ref>.supabase.co');
+if (!anonKey) configProblems.push('VITE_SUPABASE_ANON_KEY is not set.');
+else if (/service_role|sb_secret_/.test(anonKey) || anonKey.includes('"role":"service_role"')) {
+  configProblems.push('VITE_SUPABASE_ANON_KEY looks like a SECRET/service-role key. Use the anon/publishable key only.');
+}
+// Decode the legacy JWT-style key to catch a service-role key pasted by mistake.
+try {
+  const payload = anonKey?.split('.')[1];
+  if (payload && JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role') {
+    configProblems.push('VITE_SUPABASE_ANON_KEY is a service-role key. Remove it immediately and use the anon key.');
+  }
+} catch {
+  // not a JWT (publishable key format) — fine
+}
 
-// null until env is configured, so the existing demo keeps working during migration.
+export const isBackendConfigured = configProblems.length === 0;
+
 export const supabase: SupabaseClient | null = isBackendConfigured
-  ? createClient(url!, anonKey!, { auth: { persistSession: true, autoRefreshToken: true } })
+  ? createClient(url!, anonKey!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   : null;
 
 export function requireSupabase(): SupabaseClient {
-  if (!supabase) throw new Error('Backend not configured: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY');
+  if (!supabase) throw new Error('Backend not configured: ' + configProblems.join(' '));
   return supabase;
 }

@@ -3,7 +3,9 @@ import { useStore } from '../../context/StoreContext';
 import { ArrowRight, Sparkles, ShieldCheck, Flame, Droplets, Heart } from 'lucide-react';
 
 export const HeroBanner: React.FC = () => {
-  const { settings, setSelectedCategory, applyCoupon } = useStore();
+  const { settings, setSelectedCategory, applyCoupon, products } = useStore();
+  // Lowest live price in the category, so the tile never shows a stale hard-coded price.
+  const dairyFrom = Math.min(...products.filter((p) => p.category === 'dairy').flatMap((p) => p.variants.map((v) => v.sellingPrice)));
 
   return (
     <div className="hidden md:block max-w-7xl mx-auto px-3 sm:px-6 pt-3 pb-2">
@@ -42,7 +44,7 @@ export const HeroBanner: React.FC = () => {
               }}
               className="px-5 py-2.5 bg-brand-yellow hover:bg-yellow-400 text-brand-dark rounded-xl text-xs sm:text-sm font-black flex items-center gap-2 shadow-sm transition-transform active:scale-95"
             >
-              <span>Explore Cold-Pressed Oils</span>
+              <span>Explore Oils</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
@@ -59,19 +61,19 @@ export const HeroBanner: React.FC = () => {
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-400 via-brand-yellow to-yellow-500 p-5 text-brand-dark shadow-soft flex flex-col justify-between min-h-[170px]">
           <div>
             <div className="inline-block px-2 py-0.5 bg-brand-green text-white text-[10px] font-black rounded-md uppercase tracking-wider mb-2">
-              Vedic Bilona Ghee
+              Ghee & Dairy
             </div>
             <h3 className="text-base sm:text-lg font-black leading-tight text-brand-dark">
-              A2 Gir Cow Desi Ghee
+              Desi Ghee & Dairy Staples
             </h3>
             <p className="text-xs text-brand-dark/80 mt-1 font-medium">
-              Made from cultured curd in earthen pots. 100% Danedaar & Pure.
+              Browse our ghee and dairy range.
             </p>
           </div>
 
           <div className="pt-3 flex items-center justify-between">
             <span className="text-xs font-black text-brand-greenDark bg-white/80 px-2 py-1 rounded-md">
-              From ₹790
+              {Number.isFinite(dairyFrom) ? `From ₹${dairyFrom}` : 'See range'}
             </span>
             <button
               onClick={() => {

@@ -1,0 +1,240 @@
+// Orders, checkout (Edge Functions + Razorpay Checkout), POS, inventory history, reports, team.
+import { FunctionsHttpError } from '@supabase/supabase-js';
+import { requireSupabase } from '../lib/supabase';
+import { BackendError, fail, newKey, toRupees } from './store';
+import type {
+  CartItem, CategoryId, CustomerDetails, InventoryMovementLog, OfflineSale, Order, OrderStatus, PaymentStatus, Product,
+} from '../types';
+
+const STATUS: Record<string, OrderStatus> = {
+  pending_payment: 'Awaiting Payment', payment_failed: 'Payment Failed', expired: 'Expired', confirmed: 'Confirmed',
+  preparing: 'Preparing', ready_for_dispatch: 'Ready for Dispatch', out_for_delivery: 'Out for Delivery',
+  delivered: 'Delivered', cancelled: 'Cancelled',
+};
+export const DB_STATUS: Partial<Record<OrderStatus, string>> = {
+  Confirmed: 'confirmed', Preparing: 'preparing', 'Ready for Dispatch': 'ready_for_dispatch',
+  'Out for Delivery': 'out_for_delivery', Delivered: 'delivered',
+};
+const PAY_STATUS: Record<string, PaymentStatus> = {
+  paid: 'Paid', pending: 'Pending', failed: 'Failed', refunded: 'Refunded', partially_refunded: 'Partially Refunded', unpaid: 'Unpaid',
+};
+const PROVIDER: Record<string, string> = { razorpay: 'Razorpay', cash: 'Cash', offline_upi: 'Offline UPI', offline_card: 'Offline Card' };
+
+const ORDER_SELECT = `id, order_number, channel, customer_id, status, payment_status, reservation_expires_at,
+  mrp_total_paise, subtotal_paise, coupon_discount_paise, offer_discount_paise, delivery_fee_paise, handling_fee_paise,
+  tax_paise, total_paise, coupon_code, contact_name, contact_phone, contact_email, delivery_address, customer_note, created_at,
+  order_items(product_id, variant_id, product_name, variant_name, sku, unit_price_paise, unit_mrp_paise, quantity, line_total_paise),
+  order_status_history(to_status, note, created_at),
+  payments(provider, status, offline_reference, method, provider_payment_id)`;
+
+function mapItems(r: any, catalogue: Product[]): CartItem[] {
+  return (r.order_items ?? []).map((it: any) => {
+    const p = catalogue.find((x) => x.id === it.product_id);
+    return {
+      productId: it.product_id, productName: it.product_name, variantId: it.variant_id, variantName: it.variant_name,
+      image: p?.image ?? '/products/placeholder.svg', sellingPrice: toRupees(it.unit_price_paise), mrp: toRupees(it.unit_mrp_paise),
+      quantity: it.quantity, maxStock: it.quantity, sku: it.sku, category: (p?.category ?? 'essentials') as CategoryId,
+    };
+  });
+}
+
+function mapOrder(r: any, catalogue: Product[]): Order {
+  const a = r.delivery_address ?? {};
+  const customer: CustomerDetails = {
+    name: r.contact_name, phone: r.contact_phone ?? '', email: r.contact_email ?? '',
+    addressLine1: a.line1 ?? '', addressLine2: a.line2, landmark: a.landmark, city: a.city ?? '', state: a.state ?? '',
+    pincode: a.pincode ?? '', addressType: a.label ?? 'Home',
+  };
+  const pay = (r.payments ?? [])[0];
+  return {
+    id: r.order_number, dbId: r.id, channel: r.channel, reservationExpiresAt: r.reservation_expires_at ?? undefined,
+    createdAt: r.created_at, customer, items: mapItems(r, catalogue),
+    itemTotal: toRupees(r.subtotal_paise), deliveryFee: toRupees(r.delivery_fee_paise), handlingFee: toRupees(r.handling_fee_paise),
+    couponDiscount: toRupees(r.coupon_discount_paise + r.offer_discount_paise), couponCode: r.coupon_code ?? undefined,
+    totalAmount: toRupees(r.total_paise),
+    totalSavings: toRupees(r.mrp_total_paise - r.subtotal_paise + r.coupon_discount_paise + r.offer_discount_paise),
+    paymentMethod: (PROVIDER[pay?.provider] ?? (r.channel === 'online' ? 'Razorpay' : 'Cash')) as Order['paymentMethod'],
+    paymentStatus: PAY_STATUS[r.payment_status] ?? 'Pending',
+    status: STATUS[r.status] ?? 'Confirmed',
+    statusHistory: [...(r.order_status_history ?? [])]
+      .sort((x, y) => x.created_at.localeCompare(y.created_at))
+      .map((h) => ({ status: STATUS[h.to_status] ?? 'Confirmed', timestamp: h.created_at, note: h.note ?? undefined })),
+    deliveryEstimateMinutes: 0,
+    notes: r.customer_note ?? undefined,
+  };
+}
+
+function mapSale(r: any): OfflineSale {
+  const pay = (r.payments ?? [])[0];
+  return {
+    id: r.order_number, dbId: r.id, createdAt: r.created_at, customerName: r.contact_name,
+    customerPhone: r.contact_phone ?? undefined, notes: r.customer_note ?? undefined,
+    items: (r.order_items ?? []).map((it: any) => ({
+      productId: it.product_id, productName: it.product_name, variantId: it.variant_id, variantName: it.variant_name,
+      sellingPrice: toRupees(it.unit_price_paise), unitPrice: toRupees(it.unit_price_paise),
+      totalPrice: toRupees(it.line_total_paise), mrp: toRupees(it.unit_mrp_paise), quantity: it.quantity,
+    })),
+    subtotal: toRupees(r.subtotal_paise), discount: 0, totalAmount: toRupees(r.total_paise),
+    paymentMethod: PROVIDER[pay?.provider] ?? 'Cash',
+    paymentStatus: r.payment_status === 'refunded' ? 'Refunded' : 'Paid',
+    orderSource: 'Offline / POS', referenceId: pay?.offline_reference ?? undefined,
+  };
+}
+
+// Customers get their own orders; staff get the most recent orders of everyone (RLS).
+// shortcut: staff views load the latest 500 orders; add server-side paging once volume grows.
+export async function fetchOrders(catalogue: Product[]): Promise<{ online: Order[]; pos: OfflineSale[] }> {
+  const { data, error } = await requireSupabase().from('orders').select(ORDER_SELECT)
+    .order('created_at', { ascending: false }).limit(500);
+  if (error) fail(error);
+  const rows = data ?? [];
+  return {
+    online: rows.filter((r) => r.channel === 'online').map((r) => mapOrder(r, catalogue)),
+    pos: rows.filter((r) => r.channel === 'pos').map(mapSale),
+  };
+}
+
+export async function cancelOrder(dbId: string, reason: string) {
+  const { error } = await requireSupabase().rpc('cancel_order', { p_order_id: dbId, p_reason: reason });
+  if (error) fail(error);
+}
+
+export async function updateOrderStatus(dbId: string, status: OrderStatus, note?: string) {
+  const s = DB_STATUS[status];
+  if (!s) throw new BackendError(`Orders cannot be set to "${status}" manually.`);
+  const { error } = await requireSupabase().rpc('update_order_status', { p_order_id: dbId, p_status: s, p_note: note ?? null });
+  if (error) fail(error);
+}
+
+export type PosMethod = 'cash' | 'offline_upi' | 'offline_card';
+export async function createPosSale(input: {
+  items: { variant_id: string; quantity: number }[]; method: PosMethod; reference?: string;
+  customerName?: string; customerPhone?: string; note?: string; idempotencyKey: string;
+}): Promise<{ order_id: string; order_number: string; total_paise: number }> {
+  const { data, error } = await requireSupabase().rpc('create_pos_sale', {
+    p_items: input.items, p_payment_method: input.method, p_reference: input.reference || null,
+    p_customer_name: input.customerName || null, p_customer_phone: input.customerPhone || null,
+    p_note: input.note || null, p_idempotency_key: input.idempotencyKey,
+  });
+  if (error) fail(error);
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// Online checkout
+// ---------------------------------------------------------------------------
+async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await requireSupabase().functions.invoke(fn, { body });
+  if (error) {
+    let msg = 'Could not reach the payment server. Check your connection and try again.';
+    let code: string | undefined;
+    if (error instanceof FunctionsHttpError) {
+      try { const j = await error.context.json(); msg = j.error ?? msg; code = j.code; } catch { /* keep default */ }
+    }
+    throw new BackendError(msg, code);
+  }
+  return data as T;
+}
+
+export interface CheckoutSession {
+  order_id: string; order_number: string; status: string; payment_status: string; total_paise: number;
+  razorpay_order_id: string | null; key_id: string; mode: 'test' | 'live';
+  prefill: { name?: string; email?: string; contact?: string };
+}
+export const startCheckout = (body: {
+  items: { variant_id: string; quantity: number }[]; contact: { name: string; phone: string; email?: string };
+  address: Record<string, string | undefined>; coupon_code?: string | null; note?: string; idempotency_key: string;
+}) => invoke<CheckoutSession>('checkout', body);
+
+export interface RazorpayResult { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
+export const verifyPayment = (r: RazorpayResult) =>
+  invoke<{ outcome: string; order_number: string; status: string; payment_status: string }>('verify-payment', { ...r });
+
+declare global { interface Window { Razorpay?: any } }
+function loadCheckoutJs(): Promise<void> {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = () => resolve();
+    s.onerror = () => reject(new BackendError('Could not load Razorpay Checkout. Check your connection.'));
+    document.head.appendChild(s);
+  });
+}
+
+// Opens Razorpay Checkout. Resolves with the signed result; rejects on dismissal.
+// The result is only a claim until verify-payment / the webhook confirm it server-side.
+// A failed attempt keeps the Checkout window open for retry, so it only notifies onAttemptFailed.
+export async function payWithRazorpay(s: CheckoutSession, storeName: string, onAttemptFailed: (msg: string) => void): Promise<RazorpayResult> {
+  await loadCheckoutJs();
+  return new Promise((resolve, reject) => {
+    const rzp = new window.Razorpay!({
+      key: s.key_id, order_id: s.razorpay_order_id, amount: s.total_paise, currency: 'INR',
+      name: storeName, description: `Order ${s.order_number}`, prefill: s.prefill,
+      theme: { color: '#0C831F' },
+      handler: (r: RazorpayResult) => resolve(r),
+      modal: { ondismiss: () => reject(new BackendError('Payment window closed. Your order is saved; you can retry.', 'DISMISSED')) },
+    });
+    rzp.on('payment.failed', (r: any) => onAttemptFailed(r?.error?.description ?? 'Payment failed. You can try again.'));
+    rzp.open();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Staff / owner views
+// ---------------------------------------------------------------------------
+const MOVEMENT_LABEL: Record<string, string> = {
+  opening: 'Opening stock', purchase: 'Purchase / restock', adjustment: 'Correction', damage: 'Damage / loss', return: 'Customer return',
+  reservation: 'Reserved (awaiting payment)', reservation_release: 'Reservation released', sale_online: 'Online sale',
+  sale_pos: 'POS sale', cancellation_restock: 'Cancellation restock',
+};
+export async function fetchInventoryLog(): Promise<InventoryMovementLog[]> {
+  const { data, error } = await requireSupabase().from('inventory_movements')
+    .select('id, created_at, movement_type, on_hand_change, reserved_change, on_hand_after, reason, order_id, product_variants(sku, name, product_id, products(name)), orders(order_number)')
+    .order('id', { ascending: false }).limit(300);
+  if (error) fail(error);
+  return (data ?? []).map((m: any) => ({
+    id: String(m.id), timestamp: m.created_at, productId: m.product_variants?.product_id ?? '',
+    productName: m.product_variants?.products?.name ?? '', variantName: m.product_variants?.name ?? '',
+    sku: m.product_variants?.sku ?? '',
+    change: m.on_hand_change !== 0 ? m.on_hand_change : -m.reserved_change,
+    resultingStock: m.on_hand_after,
+    reason: (MOVEMENT_LABEL[m.movement_type] ?? m.movement_type) + (m.reason ? ` — ${m.reason}` : ''),
+    referenceId: m.orders?.order_number ?? undefined,
+  }));
+}
+
+export interface SalesRow {
+  business_day: string; channel: 'online' | 'pos'; paid_orders: number; gross_paise: number; discount_paise: number;
+  delivery_paise: number; handling_paise: number; tax_paise: number; collected_paise: number; refunded_paise: number; net_paise: number;
+}
+export async function fetchSalesReport(from: string, to: string): Promise<SalesRow[]> {
+  const { data, error } = await requireSupabase().rpc('sales_report', { p_from: from, p_to: to });
+  if (error) fail(error);
+  return (data ?? []).map((r: any) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k.endsWith('_paise') || k === 'paid_orders' ? Number(v) : v]))) as SalesRow[];
+}
+
+export interface ReconRow { order_id: string | null; order_number: string; issue: string; total_paise: number | null; status: string | null; payment_status: string | null; created_at: string }
+export async function fetchReconciliation(): Promise<ReconRow[]> {
+  const { data, error } = await requireSupabase().rpc('reconciliation_exceptions');
+  if (error) fail(error);
+  return data ?? [];
+}
+
+export interface TeamMember { id: string; email: string | null; full_name: string | null; role: 'customer' | 'staff' | 'owner'; is_active: boolean }
+export async function fetchTeam(search: string): Promise<TeamMember[]> {
+  let q = requireSupabase().from('profiles').select('id, email, full_name, role, is_active').order('role', { ascending: false }).limit(50);
+  q = search.trim() ? q.ilike('email', `%${search.trim().replace(/[%_]/g, '')}%`) : q.neq('role', 'customer');
+  const { data, error } = await q;
+  if (error) fail(error);
+  return data ?? [];
+}
+
+export interface AuditEvent { id: number; actor_id: string | null; action: string; entity_type: string; entity_id: string | null; details: any; created_at: string }
+export async function fetchAudit(): Promise<AuditEvent[]> {
+  const { data, error } = await requireSupabase().from('audit_events').select('*').order('id', { ascending: false }).limit(200);
+  if (error) fail(error);
+  return data ?? [];
+}
+
+export { newKey };

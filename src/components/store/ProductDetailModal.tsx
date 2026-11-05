@@ -109,16 +109,6 @@ export const ProductDetailModal: React.FC = () => {
           {/* Right Column: Info & Actions */}
           <div className="flex flex-col justify-between space-y-4">
             <div>
-              <div className="flex items-center gap-2 mb-1">
-                <div className="flex items-center text-amber-500 text-xs font-black">
-                  <Star className="w-3.5 h-3.5 fill-current" />
-                  <span className="ml-1 text-brand-dark">{product.rating}</span>
-                </div>
-                <span className="text-xs text-brand-muted font-medium">
-                  ({product.ratingCount} verified reviews)
-                </span>
-              </div>
-
               <h2 className="text-lg sm:text-xl font-black text-brand-dark leading-snug">
                 {product.name}
               </h2>

@@ -45,6 +45,8 @@ export const InventoryTab: React.FC = () => {
       variantName: v.name,
       sku: v.sku,
       stock: v.stock,
+      onHand: v.onHand ?? v.stock,
+      reserved: v.reserved ?? 0,
       lowStockThreshold: product.lowStockThreshold,
       sellingPrice: v.sellingPrice,
       image: product.image,
@@ -67,9 +69,9 @@ export const InventoryTab: React.FC = () => {
       productId: row.productId,
       variantId: row.variantId,
       name: `${row.productName} (${row.variantName})`,
-      currentStock: row.stock,
+      currentStock: row.onHand,
     });
-    setExactStockInput(row.stock);
+    setExactStockInput(row.onHand);
   };
 
   const handleSaveExact = () => {
@@ -137,7 +139,7 @@ export const InventoryTab: React.FC = () => {
             onClick={() => {
               // Quick bulk restock all low stock items by +20
               lowStockRows.forEach((r) => {
-                adjustStock(r.productId, r.variantId, 20, 'Bulk Restock');
+                adjustStock(r.productId, r.variantId, 20, 'Bulk restock', 'purchase');
               });
               showToast('Restocked all low items with +20 units', 'success');
             }}
@@ -350,7 +352,7 @@ export const InventoryTab: React.FC = () => {
       {editingStockItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
           <div className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl border border-brand-border">
-            <h3 className="text-sm font-black text-brand-dark">Set Exact Available Inventory</h3>
+            <h3 className="text-sm font-black text-brand-dark">Set physical stock count (on hand)</h3>
             <p className="text-xs text-brand-muted">{editingStockItem.name}</p>
 
             <div>
@@ -365,7 +367,7 @@ export const InventoryTab: React.FC = () => {
                 className="w-full px-3 py-2 border border-brand-border rounded-xl text-base font-black text-brand-green outline-none focus:border-brand-green"
               />
               <span className="text-[10px] text-brand-muted block mt-1">
-                Currently in stock: {editingStockItem.currentStock} units
+                Currently on hand: {editingStockItem.currentStock} units (includes units reserved for unpaid online orders). The difference is recorded as a correction in the stock ledger.
               </span>
             </div>
 

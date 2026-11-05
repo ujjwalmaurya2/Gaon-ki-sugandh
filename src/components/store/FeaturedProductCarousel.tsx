@@ -97,22 +97,29 @@ export const FeaturedProductCarousel: React.FC = () => {
   const hasDraggedRef = useRef(false);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Match actual available products from catalog
-  const slides = FEATURED_ITEMS.map((item) => {
-    const product = products.find((p) => p.id === item.productId);
-    if (!product || !product.isAvailable) return null;
+  // Slides = products the owner marked "featured"; FEATURED_ITEMS only supplies the colour styles.
+  // Text comes from the product record so the carousel never shows unverified claims.
+  const slides = products.filter((p) => p.isFeatured).slice(0, 6).map((product, i) => {
+    const style = FEATURED_ITEMS[i % FEATURED_ITEMS.length];
     const variant = product.variants[0];
     const discountPercent = variant && variant.mrp > variant.sellingPrice
       ? Math.round(((variant.mrp - variant.sellingPrice) / variant.mrp) * 100)
       : 0;
 
     return {
-      config: item,
+      config: {
+        ...style,
+        productId: product.id,
+        badge: 'FEATURED',
+        benefit: product.description,
+        secondaryOffer: discountPercent > 0 ? `${discountPercent}% below MRP` : '',
+        taglineHindi: product.hindiName || undefined,
+      },
       product,
       variant,
       discountPercent,
     };
-  }).filter((s): s is NonNullable<typeof s> => s !== null && !!s.variant);
+  }).filter((s) => !!s.variant);
 
   const totalSlides = slides.length;
 
@@ -286,9 +293,6 @@ export const FeaturedProductCarousel: React.FC = () => {
                             {config.taglineHindi}
                           </span>
                         )}
-                        <span className="hidden xs:inline-flex items-center gap-0.5 text-[10px] font-bold text-brand-dark/80 bg-white/80 px-1.5 py-0.5 rounded border border-black/5">
-                          ⭐ {product.rating}
-                        </span>
                       </div>
 
                       {/* Product Title */}

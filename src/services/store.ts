@@ -1,0 +1,331 @@
+// Catalogue, settings and promotions: Supabase rows <-> the existing UI types.
+// Money is paise in the database and rupees in the UI; conversion happens only here.
+import { requireSupabase } from '../lib/supabase';
+import type { BumperOffer, CategoryId, Coupon, Product, ProductVariant, StoreSettings } from '../types';
+
+export const toRupees = (paise: number | null | undefined) => (paise ?? 0) / 100;
+export const toPaise = (rupees: number) => Math.round(Number(rupees) * 100);
+const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+export const newKey = () => crypto.randomUUID();
+
+export class BackendError extends Error {
+  code?: string;
+  constructor(message: string, code?: string) { super(message); this.code = code; }
+}
+// Turn a PostgREST / RPC error into a message an admin or customer can act on.
+export function fail(error: { message: string; code?: string } | null): never {
+  const code = error?.code;
+  let msg = error?.message ?? 'Unexpected error';
+  if (code === '42501' && /row-level security|permission denied/i.test(msg)) msg = 'You do not have permission to do this.';
+  if (code === '23505') msg = 'That value is already in use (duplicate).';
+  if (code === '23503') msg = 'This record is referenced by orders or stock history and cannot be removed.';
+  if (code === '23514') msg = 'A value is out of the allowed range (check prices, MRP and quantities).';
+  throw new BackendError(msg, code);
+}
+
+export function imageUrl(path: string | null | undefined): string {
+  if (!path) return '/products/placeholder.svg';
+  if (path.startsWith('/') || /^https?:\/\//.test(path)) return path;
+  return requireSupabase().storage.from('product-images').getPublicUrl(path).data.publicUrl;
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue
+// ---------------------------------------------------------------------------
+const PRODUCT_SELECT = `id, slug, category_id, name, hindi_name, description, long_description, origin, shelf_life,
+  storage_info, tags, is_featured, is_active, sort_order,
+  product_variants(id, sku, name, price_paise, mrp_paise, stock_on_hand, stock_reserved, low_stock_threshold, is_active, sort_order),
+  product_images(storage_path, is_primary, sort_order)`;
+
+function mapProduct(r: any): Product {
+  const variants: ProductVariant[] = [...(r.product_variants ?? [])]
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((v) => {
+      const price = toRupees(v.price_paise), mrp = toRupees(v.mrp_paise);
+      const discount = mrp > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0;
+      return {
+        id: v.id, name: v.name, sku: v.sku, sellingPrice: price, mrp,
+        stock: Math.max(0, v.stock_on_hand - v.stock_reserved),   // what can be sold right now
+        onHand: v.stock_on_hand, reserved: v.stock_reserved, isActive: v.is_active,
+        lowStockThreshold: v.low_stock_threshold,
+        discountPercent: discount, showDiscountBadge: discount > 0,
+      };
+    });
+  const img = [...(r.product_images ?? [])].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order)[0];
+  return {
+    id: r.id, slug: r.slug, name: r.name, hindiName: r.hindi_name ?? '', category: r.category_id as CategoryId,
+    description: r.description ?? '', longDescription: r.long_description ?? undefined, origin: r.origin ?? '',
+    image: imageUrl(img?.storage_path), imagePath: img?.storage_path, variants,
+    isFeatured: r.is_featured, isAvailable: r.is_active,
+    lowStockThreshold: variants[0]?.lowStockThreshold ?? 5, sortOrder: r.sort_order,
+    shelfLife: r.shelf_life ?? undefined, storageInfo: r.storage_info ?? undefined, tags: r.tags ?? [],
+  };
+}
+
+// RLS decides what comes back: customers get published items, staff also get drafts.
+export async function fetchProducts(): Promise<Product[]> {
+  const { data, error } = await requireSupabase().from('products').select(PRODUCT_SELECT).order('sort_order').order('name');
+  if (error) fail(error);
+  return (data ?? []).map(mapProduct);
+}
+
+const slugify = (s: string) =>
+  s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'product';
+
+export async function uploadProductImage(file: File): Promise<string> {
+  const allowed: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  if (!allowed[file.type]) throw new BackendError('Upload a JPEG, PNG or WebP image.');
+  if (file.size > 2 * 1024 * 1024) throw new BackendError('Image must be 2 MB or smaller.');
+  const path = `products/${crypto.randomUUID()}.${allowed[file.type]}`;
+  const { error } = await requireSupabase().storage.from('product-images').upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw new BackendError(error.message);
+  return path;
+}
+
+// Saves product content, image and variants. Stock edits become audited ledger movements.
+export async function saveProduct(p: Product, existing?: Product): Promise<void> {
+  const db = requireSupabase();
+  const row = {
+    category_id: p.category, name: p.name.trim(), hindi_name: p.hindiName?.trim() || null,
+    description: p.description?.trim() || null, long_description: p.longDescription?.trim() || null,
+    origin: p.origin?.trim() || null, shelf_life: p.shelfLife || null, storage_info: p.storageInfo || null,
+    tags: p.tags ?? [], is_featured: p.isFeatured, is_active: p.isAvailable, sort_order: p.sortOrder ?? 0,
+  };
+  let productId = p.id;
+  if (!existing) {
+    const { data, error } = await db.from('products')
+      .insert({ ...row, slug: `${slugify(p.name)}-${crypto.randomUUID().slice(0, 6)}` }).select('id').single();
+    if (error) fail(error);
+    productId = data.id;
+  } else {
+    const { error } = await db.from('products').update(row).eq('id', p.id);
+    if (error) fail(error);
+  }
+
+  const imgPath = p.imagePath ?? p.image;
+  if (imgPath && imgPath !== existing?.imagePath && imgPath !== existing?.image) {
+    await db.from('product_images').delete().eq('product_id', productId).eq('is_primary', true);
+    const { error } = await db.from('product_images').insert({ product_id: productId, storage_path: imgPath, alt_text: p.name, is_primary: true });
+    if (error) fail(error);
+  }
+
+  for (const [i, v] of p.variants.entries()) {
+    const vr = {
+      sku: v.sku.trim().toUpperCase(), name: v.name.trim(), price_paise: toPaise(v.sellingPrice), mrp_paise: toPaise(v.mrp),
+      low_stock_threshold: p.lowStockThreshold, sort_order: i,
+    };
+    const old = existing?.variants.find((x) => x.id === v.id);
+    if (old && isUuid(v.id)) {
+      const changedPrice = vr.price_paise !== toPaise(old.sellingPrice) || vr.mrp_paise !== toPaise(old.mrp);
+      // Leave price columns out when unchanged so staff edits don't trip the owner-only price rule.
+      const { price_paise, mrp_paise, ...rest } = vr;
+      const { error } = await db.from('product_variants').update(changedPrice ? vr : rest).eq('id', v.id);
+      if (error) fail(error);
+      const delta = v.stock - old.stock;
+      if (delta !== 0) await adjustInventory(v.id, 'adjustment', delta, 'Stock edited in product form');
+    } else {
+      const { data, error } = await db.from('product_variants').insert({ ...vr, product_id: productId }).select('id').single();
+      if (error) fail(error);
+      if (v.stock > 0) await adjustInventory(data.id, 'opening', v.stock, 'Opening stock for new variant');
+    }
+  }
+  for (const old of existing?.variants ?? []) {
+    if (p.variants.some((v) => v.id === old.id)) continue;
+    const { error } = await db.from('product_variants').delete().eq('id', old.id);
+    if (error?.code === '23503') {   // sold before: keep history, hide it instead
+      const r = await db.from('product_variants').update({ is_active: false }).eq('id', old.id);
+      if (r.error) fail(r.error);
+    } else if (error) fail(error);
+  }
+}
+
+// Returns true if deleted, false if it had history and was unpublished instead.
+export async function deleteProduct(productId: string): Promise<boolean> {
+  const db = requireSupabase();
+  const { error } = await db.from('products').delete().eq('id', productId);
+  if (!error) return true;
+  if (error.code !== '23503') fail(error);
+  const r = await db.from('products').update({ is_active: false }).eq('id', productId);
+  if (r.error) fail(r.error);
+  return false;
+}
+
+export type ManualMovement = 'opening' | 'purchase' | 'adjustment' | 'damage' | 'return';
+export async function adjustInventory(variantId: string, type: ManualMovement, quantity: number, reason: string) {
+  const { error } = await requireSupabase().rpc('adjust_inventory', {
+    p_variant_id: variantId, p_type: type, p_quantity: quantity, p_reason: reason, p_idempotency_key: newKey(),
+  });
+  if (error) fail(error);
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+export async function fetchSettings(): Promise<StoreSettings> {
+  const db = requireSupabase();
+  const [{ data: s, error }, { data: pins, error: e2 }] = await Promise.all([
+    db.from('store_settings').select('*').single(),
+    db.from('serviceable_pincodes').select('pincode').eq('is_active', true).order('pincode'),
+  ]);
+  if (error) fail(error);
+  if (e2) fail(e2);
+  return {
+    storeName: s.store_name, tagline: s.tagline ?? '', logoText: s.store_name, contactNumber: s.contact_number ?? '',
+    supportEmail: s.support_email ?? '', storeAddress: s.store_address ?? '', openingHours: s.opening_hours ?? '',
+    deliveryFee: toRupees(s.delivery_fee_paise), freeDeliveryThreshold: toRupees(s.free_delivery_threshold_paise),
+    handlingFee: toRupees(s.handling_fee_paise), minimumOrderValue: toRupees(s.minimum_order_paise),
+    serviceablePincodes: (pins ?? []).map((p) => p.pincode), estimatedDeliveryTime: s.estimated_delivery_text ?? '',
+    currencySymbol: '₹', promoBannerText: s.promo_banner_text ?? '', promoBannerSubtext: s.promo_banner_subtext ?? '',
+    promoBannerDiscount: s.promo_banner_discount ?? '', promoBannerCode: s.promo_banner_code ?? '',
+    demoWhatsAppNumber: s.whatsapp_number ?? '', onlineOrderingEnabled: s.online_ordering_enabled,
+  };
+}
+
+export async function saveSettings(next: StoreSettings, prev: StoreSettings): Promise<void> {
+  const db = requireSupabase();
+  const { error } = await db.from('store_settings').update({
+    store_name: next.storeName, tagline: next.tagline || null, contact_number: next.contactNumber || null,
+    support_email: next.supportEmail || null, store_address: next.storeAddress || null, opening_hours: next.openingHours || null,
+    estimated_delivery_text: next.estimatedDeliveryTime || null, whatsapp_number: next.demoWhatsAppNumber || null,
+    promo_banner_text: next.promoBannerText || null, promo_banner_subtext: next.promoBannerSubtext || null,
+    promo_banner_discount: next.promoBannerDiscount || null, promo_banner_code: next.promoBannerCode || null,
+    delivery_fee_paise: toPaise(next.deliveryFee), free_delivery_threshold_paise: toPaise(next.freeDeliveryThreshold),
+    handling_fee_paise: toPaise(next.handlingFee), minimum_order_paise: toPaise(next.minimumOrderValue),
+    online_ordering_enabled: next.onlineOrderingEnabled,
+  }).eq('id', true).select('id');
+  if (error) fail(error);
+  const want = new Set(next.serviceablePincodes.map((p) => p.trim()).filter(Boolean));
+  const bad = [...want].find((p) => !/^[1-9][0-9]{5}$/.test(p));
+  if (bad) throw new BackendError(`"${bad}" is not a valid 6-digit PIN code.`);
+  const add = [...want].filter((p) => !prev.serviceablePincodes.includes(p));
+  const remove = prev.serviceablePincodes.filter((p) => !want.has(p));
+  if (add.length) {
+    const r = await db.from('serviceable_pincodes').upsert(add.map((pincode) => ({ pincode, is_active: true })));
+    if (r.error) fail(r.error);
+  }
+  if (remove.length) {
+    const r = await db.from('serviceable_pincodes').delete().in('pincode', remove);
+    if (r.error) fail(r.error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Coupons (validated again by the server at checkout)
+// ---------------------------------------------------------------------------
+export async function fetchCoupons(): Promise<Coupon[]> {
+  const { data, error } = await requireSupabase().from('coupons')
+    .select('code, description, discount_type, percent_off, amount_off_paise, max_discount_paise, min_order_paise, is_active')
+    .order('created_at', { ascending: false });
+  if (error) fail(error);
+  return (data ?? []).map((c) => ({
+    code: c.code, description: c.description ?? '', isActive: c.is_active,
+    discountType: c.discount_type === 'percentage' ? 'percentage' : 'flat',
+    discountValue: c.discount_type === 'percentage' ? c.percent_off : toRupees(c.amount_off_paise),
+    minOrderValue: toRupees(c.min_order_paise),
+    maxDiscount: c.max_discount_paise ? toRupees(c.max_discount_paise) : undefined,
+  }));
+}
+
+export async function createCoupon(c: Coupon): Promise<void> {
+  const pct = c.discountType === 'percentage';
+  const { error } = await requireSupabase().from('coupons').insert({
+    code: c.code.trim().toUpperCase(), description: c.description || null,
+    discount_type: pct ? 'percentage' : 'fixed',
+    percent_off: pct ? Math.round(c.discountValue) : null, amount_off_paise: pct ? null : toPaise(c.discountValue),
+    max_discount_paise: c.maxDiscount ? toPaise(c.maxDiscount) : null, min_order_paise: toPaise(c.minOrderValue || 0),
+    is_active: c.isActive, is_public: true,
+  });
+  if (error) fail(error);
+}
+
+export async function setCouponActive(code: string, active: boolean): Promise<void> {
+  const { error } = await requireSupabase().from('coupons').update({ is_active: active }).eq('code', code).select('code');
+  if (error) fail(error);
+}
+
+// Server-calculated price breakdown (also validates coupon, stock and PIN code).
+export interface Quote {
+  subtotal_paise: number; mrp_total_paise: number; coupon_code: string | null; coupon_discount_paise: number;
+  delivery_fee_paise: number; handling_fee_paise: number; tax_paise: number; total_paise: number;
+}
+export async function quoteOrder(items: { variant_id: string; quantity: number }[], couponCode?: string | null, pincode?: string | null): Promise<Quote> {
+  const { data, error } = await requireSupabase().rpc('quote_order', {
+    p_items: items, p_coupon_code: couponCode || null, p_pincode: pincode || null,
+  });
+  if (error) fail(error);
+  return data as Quote;
+}
+
+// ---------------------------------------------------------------------------
+// Bumper offers (merchandising: banners + product filters; never change payable amount)
+// ---------------------------------------------------------------------------
+export async function fetchOffers(): Promise<BumperOffer[]> {
+  const { data, error } = await requireSupabase().from('offers').select('*, offer_targets(product_id, category_id)')
+    .order('sort_order').order('created_at', { ascending: false });
+  if (error) fail(error);
+  const now = Date.now();
+  return (data ?? []).map((o) => {
+    const cats = (o.offer_targets ?? []).map((t: any) => t.category_id).filter(Boolean);
+    return {
+      id: o.id, title: o.title, subtitle: o.subtitle ?? undefined, description: o.description ?? undefined,
+      bannerImage: o.banner_image_path ? imageUrl(o.banner_image_path) : undefined, bannerGradient: o.banner_gradient ?? undefined,
+      offerType: o.discount_type === 'percentage' ? 'percentage' : 'fixed',
+      discountValue: o.discount_type === 'percentage' ? o.percent_off : toRupees(o.amount_off_paise),
+      minOrderValue: toRupees(o.min_order_paise),
+      applicableProductIds: (o.offer_targets ?? []).map((t: any) => t.product_id).filter(Boolean),
+      applicableCategories: cats.length ? cats : ['all'],
+      targetCategory: cats[0] ?? 'all',
+      startDate: o.starts_at, endDate: o.ends_at,
+      status: o.status === 'active' && new Date(o.starts_at).getTime() > now ? 'scheduled' : o.status,
+      badgeText: o.badge_text ?? '', ctaLabel: o.cta_label ?? 'Shop Now', isSpotlight: o.is_spotlight,
+    } as BumperOffer;
+  });
+}
+
+const offerStatus = (s: BumperOffer['status']) => (s === 'scheduled' ? 'active' : s === 'inactive' ? 'paused' : s);
+
+export async function saveOffer(o: Omit<BumperOffer, 'id'> & { id?: string }): Promise<void> {
+  const db = requireSupabase();
+  const types: Record<string, 'percentage' | 'fixed'> = { percentage: 'percentage', percent: 'percentage', fixed: 'fixed', flat: 'fixed' };
+  const type = types[o.offerType];
+  if (!type) throw new BackendError(`Offer type "${o.offerType}" is not supported yet; use a percentage or fixed-amount offer.`);
+  const row = {
+    title: o.title, subtitle: o.subtitle || null, description: o.description || null, badge_text: o.badgeText || null,
+    cta_label: o.ctaLabel || null, banner_image_path: o.bannerImage || null, banner_gradient: o.bannerGradient || null,
+    discount_type: type, percent_off: type === 'percentage' ? Math.round(o.discountValue) : null,
+    amount_off_paise: type === 'fixed' ? toPaise(o.discountValue) : null,
+    min_order_paise: toPaise(o.minOrderValue ?? o.minCartValue ?? 0),
+    starts_at: new Date(o.startDate).toISOString(), ends_at: new Date(o.endDate).toISOString(),
+    status: offerStatus(o.status), is_spotlight: !!o.isSpotlight,
+  };
+  let id = o.id;
+  if (id && isUuid(id)) {
+    const { error } = await db.from('offers').update(row).eq('id', id);
+    if (error) fail(error);
+    const del = await db.from('offer_targets').delete().eq('offer_id', id);
+    if (del.error) fail(del.error);
+  } else {
+    const { data, error } = await db.from('offers').insert(row).select('id').single();
+    if (error) fail(error);
+    id = data.id;
+  }
+  const cats = [...new Set([...(o.applicableCategories ?? []), o.targetCategory].filter((c) => c && c !== 'all'))];
+  const targets = [
+    ...(o.applicableProductIds ?? []).filter(isUuid).map((product_id) => ({ offer_id: id, product_id })),
+    ...cats.map((category_id) => ({ offer_id: id, category_id })),
+  ];
+  if (targets.length) {
+    const { error } = await db.from('offer_targets').insert(targets);
+    if (error) fail(error);
+  }
+}
+
+export async function setOfferStatus(id: string, status: BumperOffer['status']) {
+  const { error } = await requireSupabase().from('offers').update({ status: offerStatus(status) }).eq('id', id).select('id');
+  if (error) fail(error);
+}
+
+export async function deleteOffer(id: string) {
+  const { error } = await requireSupabase().from('offers').delete().eq('id', id);
+  if (error) fail(error);
+}

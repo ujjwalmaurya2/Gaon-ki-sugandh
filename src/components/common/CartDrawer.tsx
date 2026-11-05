@@ -133,7 +133,7 @@ export const CartDrawer: React.FC = () => {
                 <div>
                   <h3 className="text-lg font-bold text-brand-dark">Your cart is empty</h3>
                   <p className="text-xs text-brand-muted mt-1 max-w-xs mx-auto">
-                    Explore freshly wood-pressed oils, stone-milled flours, and organic essentials from our farms.
+                    Browse oils, atta, dals and everyday essentials.
                   </p>
                 </div>
                 <button

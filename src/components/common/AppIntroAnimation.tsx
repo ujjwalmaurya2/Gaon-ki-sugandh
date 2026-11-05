@@ -172,7 +172,7 @@ export const AppIntroAnimation: React.FC = () => {
             </span>
           </div>
           <p className="text-xs sm:text-sm font-semibold text-brand-muted tracking-wide mt-1.5">
-            शुद्धता हर घर तक • 100% Organic
+            शुद्धता हर घर तक
           </p>
         </div>
 

@@ -23,12 +23,18 @@ export interface ProductVariant {
   sellingPrice: number;
   mrp: number;
   stock: number;
-  discountPercent?: number; // Configured manual discount % (e.g. 50, 30, 10)
+  discountPercent?: number; // derived from MRP vs selling price
   showDiscountBadge?: boolean;
+  onHand?: number;     // physical units (stock = onHand - reserved)
+  reserved?: number;   // held for online orders awaiting payment
+  isActive?: boolean;
+  lowStockThreshold?: number;
 }
 
 export interface Product {
   id: string;
+  slug?: string;
+  imagePath?: string; // storage path or bundled /products/... asset
   name: string;
   hindiName: string;
   category: CategoryId;
@@ -41,8 +47,7 @@ export interface Product {
   isFeatured: boolean;
   isAvailable: boolean;
   lowStockThreshold: number;
-  rating: number;
-  ratingCount: number;
+  sortOrder?: number;
   shelfLife?: string;
   storageInfo?: string;
   tags?: string[];
@@ -62,8 +67,10 @@ export interface CartItem {
   category: CategoryId;
 }
 
-export type OrderStatus = 
-  | 'Order Placed'
+export type OrderStatus =
+  | 'Awaiting Payment'
+  | 'Payment Failed'
+  | 'Expired'
   | 'Confirmed'
   | 'Preparing'
   | 'Ready for Dispatch'
@@ -84,10 +91,14 @@ export interface CustomerDetails {
   addressType: 'Home' | 'Work' | 'Other';
 }
 
-export type PaymentMethod = 'Demo UPI' | 'Demo Card' | 'Cash on Delivery';
+export type PaymentMethod = 'Razorpay' | 'Cash' | 'Offline UPI' | 'Offline Card';
+export type PaymentStatus = 'Paid' | 'Pending' | 'Failed' | 'Refunded' | 'Partially Refunded' | 'Unpaid';
 
 export interface Order {
-  id: string; // e.g. "GKS-82914"
+  id: string; // human order number, e.g. "GKS-10001"
+  dbId: string; // orders.id (uuid) used for RPC calls
+  channel: 'online' | 'pos';
+  reservationExpiresAt?: string;
   createdAt: string;
   customer: CustomerDetails;
   items: CartItem[];
@@ -99,7 +110,7 @@ export interface Order {
   totalAmount: number;
   totalSavings: number;
   paymentMethod: PaymentMethod;
-  paymentStatus: 'Paid (Demo)' | 'Pending COD' | 'Refunded (Demo)';
+  paymentStatus: PaymentStatus;
   status: OrderStatus;
   statusHistory: {
     status: OrderStatus;
@@ -134,7 +145,7 @@ export interface InventoryMovementLog {
   sku: string;
   change: number; // +10 or -2
   resultingStock: number;
-  reason: 'Initial Seed' | 'Demo Order Deduction' | 'Order Cancellation Restock' | 'Manual Adjustment' | 'Bulk Restock';
+  reason: string; // movement type label + note, from inventory_movements
   referenceId?: string; // Order ID if applicable
 }
 
@@ -146,7 +157,7 @@ export interface WhatsAppNotification {
   customerName: string;
   totalAmount: number;
   messageText: string;
-  isSimulatedDelivered: boolean;
+  isSimulatedDelivered?: boolean;
 }
 
 export interface StoreSettings {
@@ -169,6 +180,7 @@ export interface StoreSettings {
   promoBannerDiscount: string;
   promoBannerCode: string;
   demoWhatsAppNumber: string;
+  onlineOrderingEnabled: boolean;
 }
 
 export interface OfflineSaleItem {
@@ -186,7 +198,8 @@ export interface OfflineSaleItem {
 }
 
 export interface OfflineSale {
-  id: string; // e.g. "POS-8421"
+  id: string; // receipt number = order number, e.g. "GKS-10002"
+  dbId: string;
   createdAt: string; // ISO string
   customerName: string; // "Walk-in Customer" or entered name
   customerPhone?: string;
@@ -196,10 +209,10 @@ export interface OfflineSale {
   subtotal: number;
   discount: number;
   totalAmount: number;
-  paymentMethod: 'UPI / QR (Online)' | 'Cash' | 'Card' | string;
-  paymentStatus: 'Paid (Simulated)' | 'Pending';
+  paymentMethod: 'Cash' | 'Offline UPI' | 'Offline Card' | string;
+  paymentStatus: 'Paid' | 'Refunded';
   orderSource: 'Offline / POS';
-  referenceId?: string; // Simulated UPI ref e.g. "UPI-DEMO-94812"
+  referenceId?: string; // UPI / card terminal reference entered by staff
 }
 
 export interface BumperOffer {

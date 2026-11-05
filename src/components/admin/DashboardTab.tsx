@@ -17,20 +17,23 @@ import {
 } from 'lucide-react';
 
 export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ onNavigate }) => {
-  const { orders, products, setTrackingOrderId, offlineSales, offers } = useStore();
+  const { orders, adminProducts: products, setTrackingOrderId, offlineSales, offers } = useStore();
 
   // Metrics calculation
   const totalOrders = orders.length;
-  const totalSales = orders.reduce((sum, o) => sum + (o.status !== 'Cancelled' ? o.totalAmount : 0), 0);
+  // Sales = paid orders only (pending, failed, expired and refunded orders are not revenue).
+  // Full reconciled figures (refunds, IST business days) are in Sales Reports.
+  const isPaid = (o: { paymentStatus: string }) => o.paymentStatus === 'Paid';
+  const totalSales = orders.reduce((sum, o) => sum + (isPaid(o) ? o.totalAmount : 0), 0);
   
-  // Today's orders (demo filter)
+  // Today's orders
   const todayOrders = orders.filter((o) => {
     const orderDate = new Date(o.createdAt).toDateString();
     const today = new Date().toDateString();
     return orderDate === today;
   });
 
-  const todaySales = todayOrders.reduce((sum, o) => sum + (o.status !== 'Cancelled' ? o.totalAmount : 0), 0);
+  const todaySales = todayOrders.reduce((sum, o) => sum + (isPaid(o) ? o.totalAmount : 0), 0);
 
   // Low stock products count
   const lowStockCount = products.reduce((count, prod) => {
@@ -50,7 +53,7 @@ export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ 
             Store Performance Overview
           </h2>
           <p className="text-xs sm:text-sm text-brand-muted">
-            Real-time overview of demo orders, quick-commerce fulfillment, and farm inventory.
+            Overview of orders, fulfilment and inventory from the store database.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -91,7 +94,7 @@ export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ 
           <div className="mt-3">
             <h3 className="text-xl sm:text-2xl font-black text-brand-dark">{totalOrders}</h3>
             <p className="text-[11px] text-brand-muted font-medium mt-0.5">
-              Lifetime sales: ₹{totalSales}
+              Paid online sales (loaded): ₹{totalSales}
             </p>
           </div>
         </div>
@@ -107,7 +110,7 @@ export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ 
           <div className="mt-3">
             <h3 className="text-xl sm:text-2xl font-black text-brand-dark">{activeProductsCount}</h3>
             <p className="text-[11px] text-blue-600 font-bold mt-0.5">
-              Across 7 organic categories
+              Across 7 categories
             </p>
           </div>
         </div>
@@ -135,7 +138,7 @@ export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ 
         </div>
       </div>
 
-      {/* Quick Access Banners for Demo Features */}
+      {/* Quick access banners */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
         {/* POS Quick Access */}
         <div 
@@ -154,7 +157,7 @@ export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ 
                 </span>
               </div>
               <p className="text-[11px] text-brand-muted mt-0.5">
-                Instant counter billing, simulated UPI QR code payments & printed tax receipts.
+                Counter billing with cash, UPI or card payment recording and printed receipts.
               </p>
             </div>
           </div>
@@ -204,7 +207,7 @@ export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ 
 
         {orders.length === 0 ? (
           <div className="p-8 text-center text-brand-muted text-xs">
-            No orders placed yet. Place a demo order on the storefront to test!
+            No online orders yet.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -269,7 +272,7 @@ export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ 
 
       {/* Featured Best Sellers Preview */}
       <div className="bg-white p-5 rounded-2xl border border-brand-border shadow-xs">
-        <h3 className="text-base font-black text-brand-dark mb-1">Organic Best Sellers</h3>
+        <h3 className="text-base font-black text-brand-dark mb-1">Featured Products</h3>
         <p className="text-xs text-brand-muted mb-4">Top moving staple items across the region</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
