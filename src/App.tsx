@@ -13,7 +13,7 @@ import { ProductDetailModal } from './components/store/ProductDetailModal';
 import { CheckoutModal } from './components/checkout/CheckoutModal';
 import { OrderTrackingModal } from './components/tracking/OrderTrackingModal';
 import { AdminLayout } from './components/admin/AdminLayout';
-import { configProblems, isBackendConfigured } from './lib/supabase';
+import { isBackendConfigured } from './lib/supabase';
 
 // Top banner shown when required configuration is missing, allowing developers to inspect the UI on localhost.
 const PreviewBanner: React.FC = () => {
@@ -47,6 +47,13 @@ const PreviewBanner: React.FC = () => {
 const MainApp: React.FC = () => {
   const { activeView, catalogueStatus, catalogueError, refreshCatalogue } = useStore();
 
+  const isTableMissingError =
+    catalogueError &&
+    (catalogueError.includes('schema cache') ||
+      catalogueError.includes('PGRST205') ||
+      catalogueError.includes('products') ||
+      catalogueError.includes('relation'));
+
   return (
     <div className="min-h-screen bg-brand-bg text-brand-dark flex flex-col font-sans selection:bg-brand-yellow selection:text-brand-dark w-full max-w-full overflow-x-clip">
       <AppIntroAnimation />
@@ -59,15 +66,54 @@ const MainApp: React.FC = () => {
           <Header />
           <main className="flex-1 w-full max-w-full min-w-0">
             {catalogueStatus === 'error' ? (
-              <div role="alert" className="max-w-md mx-auto my-16 p-6 bg-white rounded-3xl border border-red-200 text-center space-y-3">
-                <h2 className="text-base font-black text-brand-dark">We couldn't load the store right now</h2>
-                <p className="text-xs text-brand-muted">{catalogueError}</p>
-                <button onClick={() => refreshCatalogue()} className="px-4 py-2 bg-brand-green text-white rounded-xl text-xs font-black">
-                  Try again
-                </button>
+              <div
+                role="alert"
+                className="max-w-lg mx-auto my-12 p-6 sm:p-8 bg-white rounded-3xl border border-amber-300 shadow-xl text-center space-y-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-800 mx-auto flex items-center justify-center text-xl">
+                  📦
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-brand-dark">
+                    {isTableMissingError ? 'Supabase Connected — Tables Not Initialized' : "We couldn't load the store right now"}
+                  </h2>
+                  <p className="text-xs text-brand-muted mt-1 leading-relaxed">
+                    {isTableMissingError
+                      ? 'Your Supabase credentials are valid and connected! Next, run the SQL setup script to create your products, categories, and inventory tables.'
+                      : catalogueError}
+                  </p>
+                </div>
+
+                {isTableMissingError && (
+                  <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200 text-left text-xs text-amber-950 space-y-2">
+                    <p className="font-bold text-amber-900">Run the setup SQL in your Supabase Dashboard:</p>
+                    <ol className="list-decimal pl-4 space-y-1 text-[11px] text-amber-900 leading-normal">
+                      <li>
+                        Go to <strong>Supabase Dashboard → SQL Editor → New query</strong>
+                      </li>
+                      <li>
+                        Copy the script from <code className="bg-white px-1 rounded font-mono font-bold">supabase/full_schema_and_seed.sql</code>
+                      </li>
+                      <li>Click <strong>Run</strong> (creates all 20+ tables & products)</li>
+                    </ol>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-center gap-3 pt-2">
+                  <button
+                    onClick={() => refreshCatalogue()}
+                    className="px-5 py-2.5 bg-brand-green hover:bg-brand-greenDark text-white rounded-xl text-xs font-black shadow-blinkit transition-colors"
+                  >
+                    Refresh & Load Store
+                  </button>
+                </div>
               </div>
             ) : catalogueStatus === 'loading' ? (
-              <div role="status" className="max-w-7xl mx-auto p-6 grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Loading products">
+              <div
+                role="status"
+                className="max-w-7xl mx-auto p-6 grid grid-cols-2 sm:grid-cols-4 gap-3"
+                aria-label="Loading products"
+              >
                 {Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="h-56 rounded-2xl bg-white border border-brand-border animate-pulse" />
                 ))}
