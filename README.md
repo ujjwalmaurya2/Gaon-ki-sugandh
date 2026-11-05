@@ -1,77 +1,79 @@
 # Gaon Ki Sugandh (गाँव की सुगंध)
-### Blinkit-Inspired Organic Grocery Quick-Commerce Demo
 
-> **"Gaon ki shuddhta, har ghar tak."**
-> A modern, mobile-first quick-commerce online grocery shopping demonstration for premium Indian cold-pressed oils, stone-milled flours, unpolished pulses, aged basmati rice, Vedic A2 Gir cow ghee, and healthy staples.
+Mobile-first grocery shop for Gaon Ki Sugandh: customer storefront, installable PWA, online
+payments (Razorpay), staff/owner admin panel, and counter (POS) billing — all on one Supabase backend.
 
----
+> **Status:** code complete for local use and staging. Not yet deployed. Live payments are switched
+> off until the owner configures and approves them. See [docs/PRODUCTION_IMPLEMENTATION_STATUS.md](docs/PRODUCTION_IMPLEMENTATION_STATUS.md).
 
-## 🌟 Key Highlights & Architecture
+## What is real
 
-### 1. Brand Identity & Visual Language
-- **Blinkit-Inspired Palette**: Primary Green (`#0C831F`), Deep Green (`#086518`), Vibrant Yellow (`#F8CB46`), Pale Yellow (`#FFFBEA`), and clean high-contrast typography.
-- **Animated AI Category Badges**: Custom-crafted interactive animated SVG badges with floating seeds, golden bubbling oil drops, wafting aroma steam, spinning grains, and sparkling star particles for all 8 categories.
-- **Realistic White-Background Packshots**: High-fidelity e-commerce studio packshot photography on clean, isolated `#FFFFFF` backgrounds matching every product title (bottles, jars, and stand-up pouches).
-- **Mobile-First UX**: Compact quick-commerce cards, sticky bottom cart pill (`[2 items • ₹499] [View Cart ➔]`), category navigation strip, and bottom navigation bar.
-- **22+ Realistic Organic Products**: Complete catalogue of cold-pressed oils (Mustard, Groundnut, Sesame, Coconut), stone-ground flours (Sharbati Wheat, Multigrain, Besan), unpolished dals (Toor, Moong, Masoor, Chana), aged Himalayan Basmati rice, A2 Gir cow bilona ghee, and chemical-free desi jaggery.
-- **Dynamic Variant Selector**: Pack sizes (e.g. 500ml / 1L / 5L or 1kg / 5kg) selectable directly from product cards or details modal.
+| Area | How it works |
+|---|---|
+| Catalogue, prices, stock | PostgreSQL (Supabase) is the source of truth. Money stored in paise. |
+| Accounts | Supabase Auth, passwordless email code. Roles (`customer` / `staff` / `owner`) live in the database. |
+| Checkout | Server calculates the bill, reserves stock, creates a Razorpay order; payment is verified by signature **and** by asking Razorpay, plus a signed webhook. |
+| Stock | Every change is an append-only ledger entry; concurrent checkouts cannot oversell (tested). |
+| Admin | Gated by database role. Staff: orders, POS, products, stock. Owner also: prices, offers, coupons, settings, reports, team, audit log. |
+| POS | Records cash / UPI / card payments collected at the counter; deducts stock atomically; reversible with audit. |
+| Reports | Online / offline / combined sales by India business day, from captured payments minus refunds. |
 
----
+## Run it locally (about 10 minutes the first time)
 
-### 2. Live Inventory & Synchronized State Engine
-- **Core Demonstration Feature**: When a customer places a demo order, inventory stock immediately decrements across all matching product variants.
-- **Stock Movement Audit Trail**: Every stock change (initial seed, order deduction, order cancellation restock, manual adjustment) is recorded in an immutable chronological audit trail in the Admin Panel.
-- **Order Cancellation Restock**: Cancelling an order in Super Admin automatically restores the exact quantities back to available inventory without duplicate restorations.
-- **Zero Real Backend Required**: Completely persistent using browser `localStorage`. Includes a one-click **"Reset Demo Data"** action to return to the pristine initial state anytime.
+Needs: Node 20+ and Docker Desktop (running).
 
----
-
-### 3. Multi-Step Demo Checkout & Order Fulfillment
-- **Step 1**: Customer Contact Info (Name, Phone number, Email)
-- **Step 2**: Delivery Address with instant 6-digit PIN code serviceability validation (against editable serviceable zones in Store Settings)
-- **Step 3**: Demo Payment Mode (Simulated Google Pay / PhonePe UPI QR code, Simulated Credit/Debit Card, and Cash on Delivery)
-- **Step 4**: Review Order & Bill Summary
-- **Step 5**: Festive confetti celebration, unique Order ID generation (e.g., `#GKS-91042`), and direct link to live tracking.
-
----
-
-### 4. Real-Time Order Tracking Timeline
-- Dynamic step-by-step progress timeline:
-  1. **Order Placed**
-  2. **Confirmed**
-  3. **Packing & Quality Check**
-  4. **Ready for Dispatch**
-  5. **Out for Delivery**
-  6. **Delivered** *(or Cancelled)*
-- When an admin updates an order's status in the Super Admin dashboard, the customer's tracking screen reflects the change instantly!
-- Includes assigned delivery partner details (`Ramesh Kumar 🛵 9876543210`).
-
----
-
-### 5. Super Admin Dashboard (`/admin` or Toggle in Header)
-1. **Performance Dashboard**: Real-time KPI tiles (Today's Sales ₹, Today's Orders, Lifetime Orders, Active Products, Low-Stock Alerts, Best Sellers).
-2. **Order Management**: Filter by status, search by customer/order ID, live status changer dropdown, printable tax invoice modal, order cancellation with auto-restock.
-3. **Product Catalogue Management & Quick Rename**: Add new products, edit titles/descriptions/images/variants, toggle featured or visibility in store, delete with confirmation. Includes a 3-way Product Renaming system (inline row edit with 1-click Save/Cancel, dedicated Rename modal with Hindi subtitle support, and full edit modal).
-4. **Inventory Engine**: Quick adjusters (`-1`, `+1`, `+5`, `+10`), set exact quantity modal, low-stock warning banners, bulk restock action, and chronological movement logs.
-5. **Coupons Engine**: Create discount codes (`SUGANDH50`, `ORGANIC100`, `SHUDDHA20`, `FIRSTFREE`), set minimum cart thresholds, and activate/deactivate.
-6. **WhatsApp Notification Simulator**: WhatsApp-style chat interface displaying transactional order receipts, formatted with bold text and emojis, with a one-click *"Open in WhatsApp"* action via `wa.me`.
-7. **Store Settings**: Editable store name, tagline, address, delivery fee, free delivery threshold, serviceable PIN codes list, and homepage promotional banner copy.
-
----
-
-## 🚀 How to Run Locally
-
-### 1. Navigate to the project directory
 ```bash
-cd "C:\Users\ujjwa\.gemini\antigravity\scratch\gaon-ki-sugandh"
+npm install
 ```
-
-### 2. Start the development server
+```bash
+npx supabase start -x studio,realtime,imgproxy,logflare,vector,supavisor,postgres-meta
+```
+```bash
+npx supabase db reset
+```
+```bash
+cp .env.example .env.local
+```
+Put the local values into `.env.local` (from `npx supabase status`): `VITE_SUPABASE_URL=http://127.0.0.1:54321` and `VITE_SUPABASE_ANON_KEY=<ANON_KEY>`. Then:
 ```bash
 npm run dev
 ```
+Open the URL Vite prints (normally http://localhost:5173).
 
-### 3. Open in Browser
-Visit: `http://localhost:5173/` (or port assigned by Vite)
-- Toggle to **Super Admin** anytime using the top bar badge or the bottom navigation.
-- Toggle back to **Customer Storefront** using the top yellow button in Admin.
+- Sample catalogue: loaded by `db reset` from `supabase/seed.sql` (**development only** — contains unverified demo product text).
+- Sign in: use any email; the 6-digit code appears in the local inbox at http://127.0.0.1:54324.
+- Admin: sign in as `owner@gks.local` (full access) or `staff@gks.local` (staff), then click **Store Admin**.
+- Payments: without Razorpay test keys, checkout stops at "Online payments are not configured yet" (no order is created). To test payments locally see [docs/RAZORPAY_SETUP.md](docs/RAZORPAY_SETUP.md).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Typecheck + production build into `dist/` |
+| `npm run lint` | oxlint |
+| `npm run test:db` | Migrations + security, commerce and concurrency tests on a throwaway Postgres (Docker) |
+| `npm run test:functions` | Unit tests for the payment Edge Functions |
+| `npm run test:e2e` | End-to-end payment flow on the local Supabase stack (mocked Razorpay API) |
+
+## Documentation
+
+- [docs/ENV_SETUP.md](docs/ENV_SETUP.md) — every setting, where to get it, where it goes
+- [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) — project, migrations, first owner, auth emails
+- [docs/RAZORPAY_SETUP.md](docs/RAZORPAY_SETUP.md) — test keys, webhook, test procedure, going live
+- [docs/TESTING.md](docs/TESTING.md) — test suites and latest results
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — staging and production launch, rollback, backups
+- [docs/PRODUCTION_IMPLEMENTATION_STATUS.md](docs/PRODUCTION_IMPLEMENTATION_STATUS.md) — what is done, verified, and blocked
+
+## Project layout
+
+```
+src/                     React + TypeScript storefront and admin (Vite)
+  context/StoreContext   UI state; loads data from Supabase via services/
+  services/              typed data access: store.ts, orders.ts, account.ts
+supabase/migrations/     database schema, RLS, trusted functions (apply in order)
+supabase/functions/      Edge Functions: checkout, verify-payment, razorpay-webhook
+supabase/seed.sql        local development sample data only
+tests/db, tests/functions, tests/e2e
+public/sw.js, manifest   PWA (static assets only are cached)
+```
