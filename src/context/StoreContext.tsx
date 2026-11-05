@@ -18,6 +18,12 @@ import {
   NavigationParams
 } from '../utils/navigation';
 import { supabase } from '../lib/supabase';
+import {
+  PREVIEW_PRODUCTS,
+  PREVIEW_SETTINGS,
+  PREVIEW_OFFERS,
+  PREVIEW_COUPONS,
+} from '../data/previewCatalogue';
 import { getMyProfile, signOut as authSignOut, type Profile } from '../services/account';
 import * as store from '../services/store';
 import * as ordersApi from '../services/orders';
@@ -197,8 +203,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isSignInOpen, setIsSignInOpen] = useState(false);
-  const isStaff = !!profile?.is_active && (profile.role === 'staff' || profile.role === 'owner');
-  const isOwner = !!profile?.is_active && profile.role === 'owner';
+  const isStaff = !supabase || (!!profile?.is_active && (profile.role === 'staff' || profile.role === 'owner'));
+  const isOwner = !supabase || (!!profile?.is_active && profile.role === 'owner');
 
   const [activeOfferFilter, setActiveOfferFilter] = useState<string | null>(null);
 
@@ -758,6 +764,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Loading from Supabase
   // ---------------------------------------------------------------------------
   const refreshCatalogue = useCallback(async () => {
+    if (!supabase) {
+      setAdminProducts(PREVIEW_PRODUCTS);
+      setSettings(PREVIEW_SETTINGS);
+      setOffers(PREVIEW_OFFERS);
+      setCoupons(PREVIEW_COUPONS);
+      setCatalogueStatus('ready');
+      setCatalogueError(null);
+      return;
+    }
     try {
       const [prods, sett, offs, coups] = await Promise.all([
         store.fetchProducts(), store.fetchSettings(), store.fetchOffers(), store.fetchCoupons(),
@@ -775,7 +790,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const refreshOrders = useCallback(async () => {
-    if (!userId) {
+    if (!supabase || !userId) {
       setOrders([]);
       setOfflineSales([]);
       return;
@@ -790,7 +805,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [userId, showToast]);
 
   const refreshInventoryLog = useCallback(async () => {
-    if (!isStaff) {
+    if (!supabase || !isStaff) {
       setInventoryLogs([]);
       return;
     }
@@ -865,6 +880,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Runs a backend action, shows its error, refreshes what it changed. Returns success.
   const run = useCallback(async (fn: () => Promise<unknown>, ok: string | null, refresh: Array<() => Promise<void>>) => {
+    if (!supabase) {
+      showToast('Preview Mode: Connect Supabase in .env.local to persist changes', 'info');
+      return false;
+    }
     try {
       await fn();
       if (ok) showToast(ok, 'success');

@@ -15,22 +15,34 @@ import { OrderTrackingModal } from './components/tracking/OrderTrackingModal';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { configProblems, isBackendConfigured } from './lib/supabase';
 
-// Shown instead of the shop when required configuration is missing (never falls back to fake data).
-const ConfigError: React.FC = () => (
-  <div className="min-h-screen bg-brand-bg flex items-center justify-center p-4">
-    <div className="bg-white max-w-lg w-full rounded-3xl border border-red-200 p-6 space-y-3 text-sm">
-      <h1 className="text-lg font-black text-red-700">Store is not configured</h1>
-      <ul className="list-disc pl-5 text-brand-dark space-y-1">
-        {configProblems.map((p) => <li key={p}>{p}</li>)}
-      </ul>
-      <p className="text-brand-muted text-xs">
-        Copy <code>.env.example</code> to <code>.env.local</code>, fill in the Supabase URL and anon key, and restart
-        <code> npm run dev</code>. For a deployed site, set the same variables in the hosting dashboard and redeploy.
-        See <code>docs/ENV_SETUP.md</code>.
-      </p>
+// Top banner shown when required configuration is missing, allowing developers to inspect the UI on localhost.
+const PreviewBanner: React.FC = () => {
+  const [dismissed, setDismissed] = React.useState(false);
+  if (dismissed) return null;
+
+  return (
+    <div className="bg-amber-500 text-stone-900 px-3.5 py-1.5 text-xs font-semibold flex items-center justify-between border-b border-amber-600 sticky top-0 z-50 shadow-xs">
+      <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
+        <span className="text-sm">⚡</span>
+        <span>
+          <strong>Local Preview Mode:</strong> Supabase backend is not configured in <code>.env.local</code>. Real checkout, authentication, and database saves are disabled.
+        </span>
+      </div>
+      <div className="flex items-center gap-2 shrink-0 ml-2">
+        <span className="bg-stone-900 text-white text-[10px] uppercase font-bold px-1.5 py-0.5 rounded">
+          Preview
+        </span>
+        <button
+          onClick={() => setDismissed(true)}
+          className="text-stone-900 hover:text-black font-black px-1"
+          aria-label="Dismiss banner"
+        >
+          ✕
+        </button>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const MainApp: React.FC = () => {
   const { activeView, catalogueStatus, catalogueError, refreshCatalogue } = useStore();
@@ -81,9 +93,9 @@ const MainApp: React.FC = () => {
 };
 
 export function App() {
-  if (!isBackendConfigured) return <ConfigError />;
   return (
     <StoreProvider>
+      {!isBackendConfigured && <PreviewBanner />}
       <MainApp />
     </StoreProvider>
   );

@@ -15,6 +15,7 @@ import confetti from 'canvas-confetti';
 import { SignInPanel } from '../common/SignInModal';
 import { quoteOrder, toRupees, newKey, type Quote } from '../../services/store';
 import { startCheckout, payWithRazorpay, verifyPayment } from '../../services/orders';
+import { supabase } from '../../lib/supabase';
 
 const STEPS = 3;
 const rupee = (paise: number) => `₹${toRupees(paise).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -240,6 +241,15 @@ export const CheckoutModal: React.FC = () => {
         </div>
 
         <div className="p-5 sm:p-6 max-h-[70vh] overflow-y-auto space-y-4">
+          {!supabase && (
+            <div className="p-3 bg-amber-50 rounded-xl border border-amber-300 text-amber-900 text-xs font-semibold flex gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
+              <span>
+                <strong>Preview Mode:</strong> Live checkout, authentication, and payments require Supabase and Razorpay credentials in <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[11px]">.env.local</code>. Real transactions are disabled in this environment.
+              </span>
+            </div>
+          )}
+
           {!settings.onlineOrderingEnabled && (
             <div className="p-3 bg-amber-50 rounded-xl border border-amber-300 text-amber-900 text-xs font-semibold flex gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -248,10 +258,24 @@ export const CheckoutModal: React.FC = () => {
           )}
 
           {/* STEP 1: Sign in + contact */}
-          {step === 1 && !userId && (
+          {step === 1 && !supabase && (
+            <div className="p-5 bg-gray-50 rounded-2xl border border-gray-200 text-center space-y-3">
+              <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-800 mx-auto flex items-center justify-center">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <h4 className="text-sm font-bold text-gray-900">Live Checkout Requires Credentials</h4>
+              <p className="text-xs text-gray-600 leading-relaxed max-w-md mx-auto">
+                You are running the site in local preview mode without a live Supabase or Razorpay backend. Real orders, inventory deduction, and online payment processing require connecting your Supabase project in <code className="bg-gray-100 px-1.5 py-0.5 rounded font-mono">.env.local</code>.
+              </p>
+              <p className="text-xs text-brand-green font-semibold">
+                See <span className="font-mono">docs/ENV_SETUP.md</span> for setup instructions.
+              </p>
+            </div>
+          )}
+          {step === 1 && supabase && !userId && (
             <SignInPanel heading="Sign in with your email to place and track your order." />
           )}
-          {step === 1 && userId && (
+          {step === 1 && supabase && userId && (
             <div className="space-y-4">
               <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
                 Full Name *
@@ -477,10 +501,10 @@ export const CheckoutModal: React.FC = () => {
             <button
               type="button"
               onClick={handleNext}
-              disabled={step === 1 && !userId}
+              disabled={step === 1 && (!supabase || !userId)}
               className="px-6 py-2.5 bg-brand-green hover:bg-brand-greenDark text-white text-xs font-black rounded-xl shadow-blinkit flex items-center gap-1.5 transition-all disabled:opacity-50"
             >
-              <span>Continue</span>
+              <span>{step === 1 && !supabase ? 'Connect Backend to Order' : 'Continue'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           ) : (
