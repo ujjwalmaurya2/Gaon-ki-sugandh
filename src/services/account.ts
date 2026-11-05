@@ -35,6 +35,21 @@ export async function verifyEmailCode(email: string, token: string) {
   if (error) fail(error);
 }
 
+// Google OAuth Sign-in: Redirects to Google consent and returns with session tokens.
+export async function signInWithGoogle() {
+  const { error } = await requireSupabase().auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: window.location.origin,
+      queryParams: {
+        access_type: 'offline',
+        prompt: 'consent',
+      },
+    },
+  });
+  if (error) fail(error);
+}
+
 export async function signOut() {
   await requireSupabase().auth.signOut();
 }
