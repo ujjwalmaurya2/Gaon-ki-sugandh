@@ -1,0 +1,241 @@
+// Request handlers for the payment Edge Functions. Pure Web-API code with injected
+// dependencies (database RPC, auth lookup, Razorpay client) so it is unit-testable in Node.
+import {
+  keyMode, RazorpayApiError, verifyCheckoutSignature, verifyWebhookSignature,
+  type RazorpayClient, type RazorpayPayment,
+} from './razorpay.ts';
+
+export interface DbError { code?: string; message: string }
+export interface Deps {
+  env: (name: string) => string | undefined;
+  getUserId: (accessToken: string) => Promise<string | null>;
+  rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: any; error: DbError | null }>;
+  razorpay: (keyId: string, keySecret: string) => RazorpayClient;
+  // Webhook ledger: returns false when this event id was already processed successfully.
+  claimWebhookEvent: (eventId: string, eventType: string, payload: unknown) => Promise<boolean>;
+  finishWebhookEvent: (eventId: string, error: string | null) => Promise<void>;
+  orderOwnerByRazorpayOrder: (razorpayOrderId: string) => Promise<string | null>;
+}
+
+const MAX_BODY = 32 * 1024;
+
+export function corsHeaders(req: Request, env: Deps['env']): Record<string, string> {
+  const allowed = (env('APP_ORIGINS') ?? 'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173').split(',').map((s) => s.trim()).filter(Boolean);
+  const origin = req.headers.get('Origin') ?? '';
+  return {
+    'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0],
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+}
+
+function json(status: number, body: unknown, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
+}
+
+// Database errors raised on purpose carry a user-facing message; map them to HTTP codes.
+function dbErrorResponse(err: DbError, cors: Record<string, string>) {
+  if (err.code === '42501') return json(403, { error: err.message, code: 'FORBIDDEN' }, cors);
+  if (err.code === 'P0002') return json(404, { error: err.message, code: 'NOT_FOUND' }, cors);
+  if (err.code === 'P0001' || err.code === '22023' || err.code === '23514')
+    return json(400, { error: err.message, code: 'REJECTED' }, cors);
+  console.error('database error', err.code, err.message);
+  return json(500, { error: 'Something went wrong. Please try again.', code: 'SERVER_ERROR' }, cors);
+}
+
+async function readJson(req: Request): Promise<any> {
+  const text = await req.text();
+  if (text.length > MAX_BODY) throw new Error('body too large');
+  return JSON.parse(text);
+}
+
+async function authUser(req: Request, deps: Deps): Promise<string | null> {
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  return token ? deps.getUserId(token) : null;
+}
+
+// Returns Razorpay credentials, or a reason they cannot be used. Live keys need explicit approval.
+function razorpayConfig(env: Deps['env']) {
+  const keyId = env('RAZORPAY_KEY_ID');
+  const keySecret = env('RAZORPAY_KEY_SECRET');
+  const mode = keyMode(keyId);
+  if (!keyId || !keySecret) return { error: 'Online payments are not configured yet (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET missing on the server).' };
+  if (!mode) return { error: 'RAZORPAY_KEY_ID must start with rzp_test_ or rzp_live_.' };
+  if (mode === 'live' && env('RAZORPAY_LIVE_MODE_APPROVED') !== 'true')
+    return { error: 'Live Razorpay keys are installed but live payments have not been approved (RAZORPAY_LIVE_MODE_APPROVED).' };
+  return { keyId, keySecret, mode };
+}
+
+// ---------------------------------------------------------------------------
+// POST /checkout — create (or reuse) the order and its Razorpay order
+// ---------------------------------------------------------------------------
+export async function handleCheckout(req: Request, deps: Deps): Promise<Response> {
+  const cors = corsHeaders(req, deps.env);
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json(405, { error: 'Method not allowed' }, cors);
+
+  const userId = await authUser(req, deps);
+  if (!userId) return json(401, { error: 'Please sign in to place an order.', code: 'UNAUTHENTICATED' }, cors);
+
+  const cfg = razorpayConfig(deps.env);
+  if ('error' in cfg) return json(503, { error: cfg.error, code: 'PAYMENTS_NOT_CONFIGURED' }, cors);
+
+  let body: any;
+  try { body = await readJson(req); } catch { return json(400, { error: 'Invalid request body', code: 'BAD_REQUEST' }, cors); }
+  if (!Array.isArray(body?.items) || typeof body?.idempotency_key !== 'string'
+      || typeof body?.contact !== 'object' || typeof body?.address !== 'object') {
+    return json(400, { error: 'items, contact, address and idempotency_key are required', code: 'BAD_REQUEST' }, cors);
+  }
+
+  // Only variant ids and quantities are sent to the database; prices come from the database.
+  const { data: order, error } = await deps.rpc('create_online_order', {
+    p_customer_id: userId,
+    p_items: body.items.map((i: any) => ({ variant_id: i?.variant_id, quantity: i?.quantity })),
+    p_contact: body.contact,
+    p_address: body.address,
+    p_coupon_code: typeof body.coupon_code === 'string' ? body.coupon_code : null,
+    p_note: typeof body.note === 'string' ? body.note : null,
+    p_idempotency_key: body.idempotency_key,
+  });
+  if (error) return dbErrorResponse(error, cors);
+
+  let view = order;
+  if (view.status === 'pending_payment' && !view.razorpay_order_id) {
+    try {
+      const rzp = deps.razorpay(cfg.keyId, cfg.keySecret);
+      const ro = await rzp.createOrder({
+        amount: Number(view.total_paise), currency: 'INR', receipt: view.order_number,
+        notes: { order_id: view.order_id, order_number: view.order_number },
+      });
+      if (ro.amount !== Number(view.total_paise) || ro.currency !== 'INR') throw new Error('Razorpay order amount mismatch');
+      const attached = await deps.rpc('attach_razorpay_order', { p_order_id: view.order_id, p_provider_order_id: ro.id, p_mode: cfg.mode });
+      if (attached.error) return dbErrorResponse(attached.error, cors);
+      view = attached.data;
+    } catch (e) {
+      console.error('razorpay order creation failed', e instanceof RazorpayApiError ? e.status : '', (e as Error).message);
+      return json(502, { error: 'Could not start the payment. Please try again in a moment.', code: 'PAYMENT_PROVIDER_ERROR' }, cors);
+    }
+  }
+
+  return json(200, {
+    order_id: view.order_id,
+    order_number: view.order_number,
+    status: view.status,
+    payment_status: view.payment_status,
+    total_paise: Number(view.total_paise),
+    currency: 'INR',
+    razorpay_order_id: view.razorpay_order_id,
+    reservation_expires_at: view.reservation_expires_at,
+    key_id: cfg.keyId,
+    mode: cfg.mode,
+    prefill: { name: view.contact_name, email: view.contact_email ?? undefined, contact: view.contact_phone },
+  }, cors);
+}
+
+// ---------------------------------------------------------------------------
+// POST /verify-payment — browser hands back the Checkout result; we verify it
+// ---------------------------------------------------------------------------
+const rzpStatus: Record<RazorpayPayment['status'], string | null> = {
+  created: null, authorized: 'authorized', captured: 'captured', refunded: 'captured', failed: 'failed',
+};
+
+async function recordPayment(deps: Deps, p: RazorpayPayment) {
+  const st = rzpStatus[p.status];
+  if (!st) return { data: { outcome: 'pending' }, error: null };
+  return deps.rpc('record_razorpay_payment', {
+    p_provider_order_id: p.order_id, p_provider_payment_id: p.id, p_status: st,
+    p_amount_paise: p.amount, p_currency: p.currency, p_method: p.method ?? null,
+    p_error_code: p.error_code ?? null, p_error_reason: p.error_description ?? null,
+  });
+}
+
+export async function handleVerify(req: Request, deps: Deps): Promise<Response> {
+  const cors = corsHeaders(req, deps.env);
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json(405, { error: 'Method not allowed' }, cors);
+
+  const userId = await authUser(req, deps);
+  if (!userId) return json(401, { error: 'Please sign in.', code: 'UNAUTHENTICATED' }, cors);
+  const cfg = razorpayConfig(deps.env);
+  if ('error' in cfg) return json(503, { error: cfg.error, code: 'PAYMENTS_NOT_CONFIGURED' }, cors);
+
+  let body: any;
+  try { body = await readJson(req); } catch { return json(400, { error: 'Invalid request body', code: 'BAD_REQUEST' }, cors); }
+  const { razorpay_order_id: oid, razorpay_payment_id: pid, razorpay_signature: sig } = body ?? {};
+  if (typeof oid !== 'string' || typeof pid !== 'string' || typeof sig !== 'string') {
+    return json(400, { error: 'razorpay_order_id, razorpay_payment_id and razorpay_signature are required', code: 'BAD_REQUEST' }, cors);
+  }
+
+  if (!(await verifyCheckoutSignature(oid, pid, sig, cfg.keySecret))) {
+    return json(400, { error: 'Payment signature could not be verified.', code: 'INVALID_SIGNATURE' }, cors);
+  }
+  const owner = await deps.orderOwnerByRazorpayOrder(oid);
+  if (owner !== userId) return json(404, { error: 'Order not found', code: 'NOT_FOUND' }, cors);
+
+  // The signature proves the browser saw this payment; the provider API tells us its real state and amount.
+  let payment: RazorpayPayment;
+  try {
+    payment = await deps.razorpay(cfg.keyId, cfg.keySecret).fetchPayment(pid);
+  } catch (e) {
+    console.error('razorpay payment fetch failed', (e as Error).message);
+    return json(502, { error: 'Could not confirm the payment yet; it will update automatically.', code: 'PAYMENT_PROVIDER_ERROR' }, cors);
+  }
+  if (payment.order_id !== oid) return json(400, { error: 'Payment does not belong to this order', code: 'ORDER_MISMATCH' }, cors);
+
+  const { data, error } = await recordPayment(deps, payment);
+  if (error) return dbErrorResponse(error, cors);
+  return json(200, { ...data, razorpay_status: payment.status }, cors);
+}
+
+// ---------------------------------------------------------------------------
+// POST /razorpay-webhook — signed server-to-server notifications
+// ---------------------------------------------------------------------------
+export async function handleWebhook(req: Request, deps: Deps): Promise<Response> {
+  if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
+  const secret = deps.env('RAZORPAY_WEBHOOK_SECRET');
+  if (!secret) return json(503, { error: 'webhook secret not configured' });
+
+  const raw = await req.text();   // must stay byte-exact for the signature
+  if (raw.length > 512 * 1024) return json(413, { error: 'payload too large' });
+  if (!(await verifyWebhookSignature(raw, req.headers.get('X-Razorpay-Signature'), secret))) {
+    return json(401, { error: 'invalid signature' });
+  }
+
+  let evt: any;
+  try { evt = JSON.parse(raw); } catch { return json(400, { error: 'invalid json' }); }
+  const eventType: string = evt?.event ?? 'unknown';
+  const eventId = req.headers.get('x-razorpay-event-id')
+    ?? `${eventType}:${evt?.payload?.payment?.entity?.id ?? evt?.payload?.refund?.entity?.id ?? ''}:${evt?.created_at ?? ''}`;
+
+  if (!(await deps.claimWebhookEvent(eventId, eventType, evt))) {
+    return json(200, { ok: true, duplicate: true });
+  }
+
+  let failure: string | null = null;
+  try {
+    const payment: RazorpayPayment | undefined = evt?.payload?.payment?.entity;
+    const refund = evt?.payload?.refund?.entity;
+    let result: { data: any; error: DbError | null } = { data: null, error: null };
+
+    if (['payment.authorized', 'payment.captured', 'payment.failed', 'order.paid'].includes(eventType) && payment) {
+      result = await recordPayment(deps, eventType === 'order.paid' ? { ...payment, status: 'captured' } : payment);
+    } else if (eventType.startsWith('refund.') && refund) {
+      const st = eventType === 'refund.processed' ? 'processed' : eventType === 'refund.failed' ? 'failed' : 'pending';
+      result = await deps.rpc('record_razorpay_refund', {
+        p_provider_payment_id: refund.payment_id, p_provider_refund_id: refund.id, p_amount_paise: refund.amount, p_status: st,
+      });
+    }
+    // Events for orders that aren't ours (P0002) are recorded and acknowledged, not retried forever.
+    if (result.error && result.error.code !== 'P0002') failure = `${result.error.code ?? ''} ${result.error.message}`.trim();
+  } catch (e) {
+    failure = (e as Error).message;
+  }
+
+  await deps.finishWebhookEvent(eventId, failure);
+  if (failure) {
+    console.error('webhook processing failed', eventType, eventId, failure);
+    return json(500, { error: 'processing failed; Razorpay will retry' });
+  }
+  return json(200, { ok: true });
+}

@@ -53,7 +53,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-0000-0000-0000-000000000004', 'owner@test.local', '{"full_name":"Owner O"}');
 select private.bootstrap_owner('owner@test.local');
 
-insert into public.categories (id, name, is_active) values ('oils', 'Oils', true), ('hidden', 'Hidden', false);
+insert into public.categories (id, name, is_active) values ('oils', 'Oils', true), ('hidden', 'Hidden', false)
+  on conflict (id) do update set is_active = excluded.is_active;
 insert into public.products (id, slug, category_id, name, is_active) values
   ('bbbbbbbb-0000-0000-0000-000000000001', 'mustard-oil', 'oils', 'Mustard Oil', true),
   ('bbbbbbbb-0000-0000-0000-000000000002', 'draft-oil', 'oils', 'Draft Oil', false),
@@ -103,8 +104,13 @@ do $t$ begin
            where table_schema = 'public' and grantee = 'anon' and privilege_type <> 'SELECT') = 0,
     'anon must have no column write privileges';
   assert (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
-           and has_function_privilege('anon', p.oid, 'execute')) = 0,
-    'anon must not be able to execute any public function';
+           and has_function_privilege('anon', p.oid, 'execute') and p.proname <> 'quote_order') = 0,
+    'anon may execute only quote_order (read-only price breakdown)';
+  assert (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+           and p.proname in ('create_online_order', 'attach_razorpay_order', 'record_razorpay_payment',
+                             'record_razorpay_refund', 'release_expired_reservations')
+           and has_function_privilege('authenticated', p.oid, 'execute')) = 0,
+    'payment/checkout state functions must be server-only (service_role)';
   assert (select count(*) from pg_proc p
            where p.prosecdef and p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
              and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')) = 0,
@@ -135,7 +141,8 @@ select tests.expect_error($$ select private.bootstrap_owner('b@test.local') $$, 
 -- ---------------------------------------------------------------------------
 set role anon;
 do $t$ begin
-  assert (select count(*) from public.categories) = 1, 'anon sees only active categories';
+  assert not exists (select 1 from public.categories where id = 'hidden') and exists (select 1 from public.categories where id = 'oils'),
+    'anon sees only active categories';
   assert (select count(*) from public.products) = 1, 'anon sees only published products in active categories';
   assert (select count(*) from public.product_variants) = 1, 'anon sees only active variants of visible products';
   assert (select count(*) from public.coupons) = 1 and (select code from public.coupons) = 'PUBLIC10',

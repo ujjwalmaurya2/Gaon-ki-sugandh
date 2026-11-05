@@ -15,9 +15,10 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 
-run_sql() { docker exec -i "$NAME" psql -h 127.0.0.1 -U postgres -X -q -o /dev/null -v ON_ERROR_STOP=1 "$@"; }
+run_sql() { docker exec -i "$NAME" psql -h 127.0.0.1 -U postgres -X -q -b -o /dev/null -v ON_ERROR_STOP=1 "$@"; }
 
 echo "== shim"; run_sql < tests/db/00_supabase_shim.sql
 for f in supabase/migrations/*.sql; do echo "== migrate $f"; run_sql < "$f"; done
-for f in tests/db/*.test.sql; do echo "== test $f"; run_sql < "$f"; done
+for f in tests/db/*.test.sql; do echo "== test $f"; run_sql < "$f" || { [ -n "${DEBUG_SQL:-}" ] && run_sql < "$DEBUG_SQL"; exit 1; }; done
+echo "== concurrency"; source tests/db/concurrency.sh
 echo "ALL DB TESTS PASSED"
