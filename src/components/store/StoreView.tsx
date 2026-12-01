@@ -110,10 +110,7 @@ export const StoreView: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col w-full max-w-full min-w-0">
-      {/* 1. Blinkit Green & Yellow Hero Banner */}
-      <HeroBanner />
-
-      {/* 2. Horizontal Category Strip with Animated AI Graphics (Desktop & Tablet) */}
+      {/* 1. Horizontal Category Strip with Animated AI Graphics (Desktop & Tablet) */}
       <div className="hidden md:block">
         <CategoryScroll />
       </div>
@@ -319,7 +316,10 @@ export const StoreView: React.FC = () => {
         </div>
       )}
 
-      {/* 7. Store Trust & Reliability Highlights */}
+      {/* 7. Brand Mission Banner (placed after product catalogue ends) */}
+      <HeroBanner />
+
+      {/* 8. Store Trust & Reliability Highlights */}
       <TrustSection />
 
       {/* 8. Brochure 9-Category Overview & Live Catalog Mapping */}
