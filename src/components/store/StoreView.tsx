@@ -120,8 +120,8 @@ export const StoreView: React.FC = () => {
         <FeaturedProductCarousel />
       )}
 
-      {/* Bumper Offers & Farm Deals Section */}
-      {!searchQuery && (
+      {/* Bumper Offers & Farm Deals Section (only on All Items view) */}
+      {!searchQuery && selectedCategory === 'all' && (
         <StoreOffersSection />
       )}
 
@@ -173,17 +173,17 @@ export const StoreView: React.FC = () => {
       {/* 3. Dedicated Active Category Spotlight Banner (when filtered) */}
       {activeCategoryInfo && !searchQuery && (
         <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-1 pb-3 w-full">
-          <div className="bg-gradient-to-r from-emerald-50 via-brand-yellowPale to-emerald-50 p-4 sm:p-5 rounded-3xl border border-brand-green/30 shadow-xs flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 sm:gap-4">
-              <div className="p-1 bg-white rounded-2xl shadow-sm border border-brand-green/20">
-                <AnimatedCategoryIcon categoryId={activeCategoryInfo.id} size={64} />
+          <div className="bg-gradient-to-r from-emerald-50 via-brand-yellowPale to-emerald-50 p-3.5 sm:p-5 rounded-3xl border border-brand-green/30 shadow-xs flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 sm:gap-4">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+              <div className="p-1 bg-white rounded-2xl shadow-sm border border-brand-green/20 shrink-0">
+                <AnimatedCategoryIcon categoryId={activeCategoryInfo.id} size={56} />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base sm:text-xl font-black text-brand-dark">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h3 className="text-base sm:text-xl font-black text-brand-dark truncate">
                     {activeCategoryInfo.name}
                   </h3>
-                  <span className="text-xs font-bold text-brand-green bg-brand-greenLight px-2 py-0.5 rounded-full border border-brand-green/20">
+                  <span className="text-[11px] sm:text-xs font-bold text-brand-green bg-brand-greenLight px-2 py-0.5 rounded-full border border-brand-green/20">
                     {activeCategoryInfo.hindiName}
                   </span>
                 </div>
@@ -195,7 +195,7 @@ export const StoreView: React.FC = () => {
 
             <button
               onClick={() => setSelectedCategory('all')}
-              className="px-3.5 py-1.5 bg-white hover:bg-gray-50 border border-brand-border rounded-xl text-xs font-bold text-brand-muted hover:text-brand-dark shrink-0 flex items-center gap-1 shadow-xs transition-colors"
+              className="px-3 py-1.5 bg-white hover:bg-gray-50 border border-brand-border rounded-xl text-[11px] sm:text-xs font-bold text-brand-muted hover:text-brand-dark shrink-0 flex items-center gap-1 shadow-xs transition-colors"
             >
               <span>View All Categories</span>
               <X className="w-3.5 h-3.5" />
