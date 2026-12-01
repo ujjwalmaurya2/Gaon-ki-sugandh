@@ -60,3 +60,154 @@
   animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Animated Category Icons — smooth ambient motion */
+@keyframes catFloatGentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.8px); }
+}
+
+@keyframes catBobItem {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-3.2px) rotate(3deg); }
+}
+
+@keyframes catSwayLeft {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@keyframes catSwayRight {
+  0%, 100% { transform: rotate(3deg); }
+  50% { transform: rotate(-4deg); }
+}
+
+@keyframes catSteamRise {
+  0% { opacity: 0; transform: translateY(3px) scaleY(0.85); }
+  40% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-7px) scaleY(1.1); }
+}
+
+@keyframes catSparkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.82); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+@keyframes catJarWiggle {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  25% { transform: rotate(-2.2deg) translateY(-1.5px); }
+  75% { transform: rotate(2.2deg) translateY(-1.5px); }
+}
+
+@keyframes catShimmer {
+  0%, 100% { opacity: 0.25; transform: translateX(-2px); }
+  50% { opacity: 0.7; transform: translateX(3px); }
+}
+
+@keyframes catHaloPulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.035); opacity: 1; }
+}
+
+.cat-float-gentle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: catFloatGentle 3s ease-in-out infinite;
+}
+
+.cat-bob-1 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: catBobItem 2.6s ease-in-out infinite;
+}
+
+.cat-bob-2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: catBobItem 2.6s ease-in-out 0.45s infinite;
+}
+
+.cat-bob-3 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: catBobItem 2.6s ease-in-out 0.9s infinite;
+}
+
+.cat-sway-left {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: catSwayLeft 3.2s ease-in-out infinite;
+}
+
+.cat-sway-right {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: catSwayRight 3.2s ease-in-out 0.4s infinite;
+}
+
+.cat-steam-1 {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: catSteamRise 2.4s ease-out infinite;
+}
+
+.cat-steam-2 {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: catSteamRise 2.4s ease-out 0.8s infinite;
+}
+
+.cat-steam-3 {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: catSteamRise 2.4s ease-out 1.6s infinite;
+}
+
+.cat-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: catSparkle 2.2s ease-in-out infinite;
+}
+
+.cat-sparkle-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: catSparkle 2.2s ease-in-out 1.1s infinite;
+}
+
+.cat-jar-wiggle {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: catJarWiggle 3.4s ease-in-out infinite;
+}
+
+.cat-shimmer {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: catShimmer 2.8s ease-in-out infinite;
+}
+
+.cat-halo-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: catHaloPulse 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-float-gentle,
+  .cat-bob-1,
+  .cat-bob-2,
+  .cat-bob-3,
+  .cat-sway-left,
+  .cat-sway-right,
+  .cat-steam-1,
+  .cat-steam-2,
+  .cat-steam-3,
+  .cat-sparkle,
+  .cat-sparkle-delay,
+  .cat-jar-wiggle,
+  .cat-shimmer,
+  .cat-halo-pulse {
+    animation: none;
+  }
+}
+

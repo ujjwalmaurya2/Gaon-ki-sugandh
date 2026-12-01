@@ -1,11 +1,11 @@
-export type CategoryId = 
-  | 'oils'
-  | 'atta'
+export type CategoryId =
+  | 'dry-fruits'
+  | 'sweeteners'
   | 'dal'
   | 'rice'
-  | 'spices'
-  | 'essentials'
-  | 'dairy';
+  | 'oils'
+  | 'atta'
+  | 'hing-digestives';
 
 export interface Category {
   id: CategoryId;
@@ -18,7 +18,7 @@ export interface Category {
 
 export interface ProductVariant {
   id: string;
-  name: string; // e.g. "500 ml", "1 L", "5 L", "1 kg", "5 kg"
+  name: string; // e.g. "500 ml", "1 Litre", "500 g", "1 kg"
   sku: string;
   sellingPrice: number;
   mrp: number;
@@ -40,7 +40,12 @@ export interface Product {
   category: CategoryId;
   description: string;
   longDescription?: string;
-  origin: string; // e.g., "Bundelkhand, MP" or "Bikaner, Rajasthan"
+  heritageAndProcess?: string;
+  brandPhilosophy?: string;
+  purityHighlights?: string[];
+  ingredients?: string;
+  claimsVerificationStatus?: string;
+  origin: string;
   image: string;
   variants: ProductVariant[];
   selectedVariantId?: string;
@@ -172,8 +177,8 @@ export interface StoreSettings {
   freeDeliveryThreshold: number;
   handlingFee: number;
   minimumOrderValue: number;
-  serviceablePincodes: string[]; // e.g. ["110001", "122001", "122002", "122018", "201301", "560001", "400001"]
-  estimatedDeliveryTime: string; // e.g. "12-15 Mins"
+  serviceablePincodes: string[];
+  estimatedDeliveryTime: string;
   currencySymbol: string;
   promoBannerText: string;
   promoBannerSubtext: string;
@@ -198,42 +203,41 @@ export interface OfflineSaleItem {
 }
 
 export interface OfflineSale {
-  id: string; // receipt number = order number, e.g. "GKS-10002"
-  dbId: string;
-  createdAt: string; // ISO string
-  customerName: string; // "Walk-in Customer" or entered name
+  id: string;
+  dbId?: string;
+  createdAt: string;
+  customerName?: string;
   customerPhone?: string;
-  customerAddress?: string;
-  notes?: string;
   items: OfflineSaleItem[];
   subtotal: number;
   discount: number;
   totalAmount: number;
   paymentMethod: 'Cash' | 'Offline UPI' | 'Offline Card' | string;
-  paymentStatus: 'Paid' | 'Refunded';
+  paymentStatus: 'Paid' | 'Pending' | 'Failed' | 'Refunded' | 'Partially Refunded' | 'Unpaid';
   orderSource: 'Offline / POS';
-  referenceId?: string; // UPI / card terminal reference entered by staff
+  notes?: string;
+  referenceId?: string;
 }
 
 export interface BumperOffer {
-  id: string; // e.g. "OFFER-01"
+  id: string;
   title: string;
   subtitle?: string;
   description?: string;
   bannerImage?: string;
   bannerGradient?: string;
-  offerType: 'percentage' | 'fixed' | 'special_price' | 'percent' | 'flat' | 'bogo' | 'bundle';
-  discountValue: number; // e.g. 25 (%) or 100 (₹)
+  offerType: 'percentage' | 'percent' | 'fixed' | 'flat' | 'combo' | 'bogo';
+  discountValue: number;
+  maxDiscount?: number;
   minCartValue?: number;
   minOrderValue?: number;
-  applicableProductIds?: string[];
   applicableCategories?: (CategoryId | 'all')[];
-  startDate: string; // ISO date string or YYYY-MM-DD
+  applicableProductIds?: string[];
+  startDate: string;
   endDate: string;
-  status: 'draft' | 'scheduled' | 'active' | 'paused' | 'inactive';
-  badgeText: string; // e.g. "BUMPER OFFER", "LIMITED TIME DEAL"
-  ctaLabel: string; // e.g. "Shop Offer"
-  targetCategory?: CategoryId | 'all';
+  status: 'active' | 'scheduled' | 'inactive' | 'draft' | 'paused';
+  badgeText?: string;
+  ctaLabel?: string;
   isSpotlight?: boolean;
+  targetCategory?: CategoryId | 'all';
 }
-

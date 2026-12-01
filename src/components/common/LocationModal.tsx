@@ -34,7 +34,7 @@ export const LocationModal: React.FC = () => {
       return;
     }
     setDeliveryLocation({
-      address: addressInput.trim() || 'Sector 28, Gurugram',
+      address: addressInput.trim() || 'Civil Lines, Prayagraj',
       pincode: pincodeInput.trim(),
     });
     setIsLocationModalOpen(false);
@@ -127,7 +127,7 @@ export const LocationModal: React.FC = () => {
               type="text"
               value={addressInput}
               onChange={(e) => setAddressInput(e.target.value)}
-              placeholder="e.g. DLF Phase 1, Sector 28"
+              placeholder="e.g. Civil Lines, Lohia Marg, Prayagraj"
               className="w-full px-3.5 py-2.5 border border-brand-border focus:border-brand-green rounded-xl text-sm outline-none"
             />
           </div>

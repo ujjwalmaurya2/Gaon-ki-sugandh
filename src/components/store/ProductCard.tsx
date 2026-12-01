@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Product } from '../../types';
 import { useStore } from '../../context/StoreContext';
-import { Plus, Minus, Clock, Sparkles, ChevronDown, Check } from 'lucide-react';
+import { Plus, Minus, Clock, ChevronDown } from 'lucide-react';
+import { ProductImageFrame } from './ProductImageFrame';
 
 interface ProductCardProps {
   product: Product;
@@ -62,11 +63,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     >
       {/* Top Media Section */}
       <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-white border border-brand-border/60 p-2 sm:p-2.5 mb-2 flex items-center justify-center">
-        <img
-          src={product.image}
-          alt={product.name}
+        <ProductImageFrame
+          product={product}
           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-          loading="lazy"
         />
 
         {/* Discount Badge */}

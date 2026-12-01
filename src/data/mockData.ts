@@ -1,63 +1,61 @@
 import type { Category } from '../types';
 
-// Fixed storefront categories (ids match public.categories). Descriptions are neutral until
-// the owner supplies verified copy; do not add certification or health claims here.
-
+// Authoritative storefront categories matching the Gaon Ki Sugandh Product & Price Catalog PDF.
 export const CATEGORIES: Category[] = [
   {
-    id: 'oils',
-    name: 'Oils',
-    hindiName: 'तेल',
-    icon: 'Droplets',
-    image: '/products/mustard-oil.jpg',
-    description: 'Cooking oils for everyday Indian kitchens'
+    id: 'dry-fruits',
+    name: 'Dry Fruits & Snacks',
+    hindiName: 'सूखे मेवे व चना',
+    icon: 'Nut',
+    image: '/products/mamra-badaam.webp',
+    description: 'Almonds, cashews, walnuts, figs, apricots, raisins, roasted chana & peanuts',
   },
   {
-    id: 'atta',
-    name: 'Atta & Flour',
-    hindiName: 'आटा',
-    icon: 'Wheat',
-    image: '/products/wheat-atta.jpg',
-    description: 'Whole wheat atta and other flours'
+    id: 'sweeteners',
+    name: 'Natural Sweeteners',
+    hindiName: 'गुड़, खांड व बूरा',
+    icon: 'Sparkles',
+    image: '/products/gud-jaggery.webp',
+    description: 'Khand, Boora & Gud (Jaggery) for traditional Indian sweets and kitchens',
   },
   {
     id: 'dal',
-    name: 'Dal & Pulses',
+    name: 'Pulses & Legumes',
     hindiName: 'दालें',
     icon: 'Coins',
-    image: '/products/toor-dal.jpg',
-    description: 'Everyday dals and pulses'
+    image: '/products/arhar-kauli-daal.webp',
+    description: 'Arhar Kauli, Rajma, Arhar, Urad, Moong, Masoor, Chana Daal, Kabuli Chana & Matar Sabut',
   },
   {
     id: 'rice',
-    name: 'Rice & Grains',
+    name: 'Rice Varieties',
     hindiName: 'चावल',
     icon: 'Soup',
-    image: '/products/basmati-rice.svg',
-    description: 'Rice varieties and grains'
+    image: '/products/basmati-gold.webp',
+    description: 'Basmati Gold, Kala Namak, Basmati Kitchen King, Basmati, Daftari & Sriram Rice',
   },
   {
-    id: 'spices',
-    name: 'Spices & Masalas',
-    hindiName: 'मसाले',
+    id: 'oils',
+    name: 'Edible Oils',
+    hindiName: 'खाद्य तेल',
+    icon: 'Droplets',
+    image: '/products/yellow-mustard-oil.webp',
+    description: 'Til Oil, Alsi Oil, Groundnut Oil, Yellow Mustard Oil & Kali Mustard Oil',
+  },
+  {
+    id: 'atta',
+    name: 'Flours & Grains',
+    hindiName: 'आटा व अनाज',
+    icon: 'Wheat',
+    image: '/products/sirohi-sharbati-wheat-aata.webp',
+    description: 'Sattu, Besan, Chana Aata, Ragi, Jwar, Bajra, Multigrain, Jau, Makka & Wheat Aata',
+  },
+  {
+    id: 'hing-digestives',
+    name: 'Hing & Digestives',
+    hindiName: 'हींग व पाचक',
     icon: 'Flame',
-    image: '/products/turmeric.jpg',
-    description: 'Whole and ground spices'
+    image: '/products/hathras-hing-10g.webp',
+    description: 'Hathras Hing packs (10 g & 5 g) and Hingvati digestive packs',
   },
-  {
-    id: 'dairy',
-    name: 'Ghee & Dairy',
-    hindiName: 'घी',
-    icon: 'Milk',
-    image: '/products/desi-ghee.svg',
-    description: 'Ghee and dairy staples'
-  },
-  {
-    id: 'essentials',
-    name: 'Healthy Essentials',
-    hindiName: 'ज़रूरी सामान',
-    icon: 'Sparkles',
-    image: '/products/wild-honey.svg',
-    description: 'Jaggery, honey, salt, seeds and other staples'
-  }
 ];

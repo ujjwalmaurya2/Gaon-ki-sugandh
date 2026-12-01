@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useStore } from '../../context/StoreContext';
-import { Product } from '../../types';
+import { ProductImageFrame } from './ProductImageFrame';
 import { 
   ArrowRight, 
   Sparkles, 
@@ -8,8 +8,6 @@ import {
   Minus, 
   ChevronLeft, 
   ChevronRight,
-  ShieldCheck,
-  Check
 } from 'lucide-react';
 
 interface FeaturedConfig {
@@ -25,54 +23,49 @@ interface FeaturedConfig {
 
 const FEATURED_ITEMS: FeaturedConfig[] = [
   {
-    productId: 'gks-dairy-01',
-    badge: 'BESTSELLER',
+    productId: 'mamra-badaam',
+    badge: 'FEATURED',
     badgeColor: 'bg-amber-600 text-white',
-    benefit: 'Traditional Bilona Churned · Pure A2 Cow Ghee',
-    secondaryOffer: '100% Danedaar & Golden Nectar',
+    benefit: 'Dry Fruits & Roasted Snacks',
+    secondaryOffer: '',
     gradientClass: 'from-amber-100/90 via-amber-50/80 to-yellow-50/70',
     accentBorder: 'border-amber-300/80',
-    taglineHindi: 'पारंपरिक बिलोना घी'
   },
   {
-    productId: 'gks-oil-01',
-    badge: 'WOOD PRESSED',
+    productId: 'yellow-mustard-oil',
+    badge: 'FEATURED',
     badgeColor: 'bg-yellow-700 text-white',
-    benefit: 'Kolhu Pressed under 40°C · High Natural Pungency',
-    secondaryOffer: 'Rich in Omega-3 & Authentic Aroma',
+    benefit: 'Edible Oils',
+    secondaryOffer: '',
     gradientClass: 'from-yellow-100/90 via-amber-50/80 to-orange-50/60',
     accentBorder: 'border-yellow-300/80',
-    taglineHindi: 'कच्ची घानी सरसों'
   },
   {
-    productId: 'gks-spice-01',
-    badge: '7.5%+ CURCUMIN',
-    badgeColor: 'bg-orange-600 text-white',
-    benefit: 'Meghalaya Jaintia Hills · 3x Natural Curcumin',
-    secondaryOffer: 'Immunity Booster · Lead-Free Pure Haldi',
-    gradientClass: 'from-orange-100/80 via-amber-50/80 to-yellow-50/70',
-    accentBorder: 'border-orange-300/80',
-    taglineHindi: 'शुद्ध लाकाडोंग हल्दी'
-  },
-  {
-    productId: 'gks-atta-01',
-    badge: 'FARM FRESH',
+    productId: 'sirohi-sharbati-wheat-aata',
+    badge: 'FEATURED',
     badgeColor: 'bg-emerald-700 text-white',
-    benefit: 'Stone-Ground Sehore Wheat · Soft Rotis with Zero Maida',
-    secondaryOffer: '100% Whole Grain · Natural Wheat Germ Intact',
+    benefit: 'Flours & Grains',
+    secondaryOffer: '',
     gradientClass: 'from-stone-100/90 via-emerald-50/60 to-amber-50/50',
     accentBorder: 'border-stone-300/80',
-    taglineHindi: 'एमपी शरबती चक्की आटा'
   },
   {
-    productId: 'gks-ess-02',
-    badge: 'WILD HARVEST',
+    productId: 'basmati-gold',
+    badge: 'FEATURED',
     badgeColor: 'bg-amber-700 text-white',
-    benefit: 'Sundarbans Deep Forest · Unheated & Enzyme Rich',
-    secondaryOffer: 'Raw Forest Nectar with Natural Pollen',
+    benefit: 'Rice Varieties',
+    secondaryOffer: '',
     gradientClass: 'from-amber-100/80 via-yellow-50/80 to-orange-50/60',
     accentBorder: 'border-amber-300/80',
-    taglineHindi: 'कच्चा जंगली शहद'
+  },
+  {
+    productId: 'hathras-hing-10g',
+    badge: 'FEATURED',
+    badgeColor: 'bg-orange-600 text-white',
+    benefit: 'Hing & Digestives',
+    secondaryOffer: '',
+    gradientClass: 'from-orange-100/80 via-amber-50/80 to-yellow-50/70',
+    accentBorder: 'border-orange-300/80',
   },
 ];
 
@@ -224,7 +217,7 @@ export const FeaturedProductCarousel: React.FC = () => {
   return (
     <div 
       className="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-3 w-full group relative select-none"
-      aria-label="Featured Organic Products Carousel"
+      aria-label="Featured Products Carousel"
     >
       {/* Carousel Track Container */}
       <div 
@@ -397,15 +390,13 @@ export const FeaturedProductCarousel: React.FC = () => {
                     {/* Soft Radial Glow */}
                     <div className="absolute inset-2 bg-white/70 rounded-full blur-md pointer-events-none" />
                     
-                    {/* Product Packshot */}
-                    <img 
-                      src={product.image} 
-                      alt={product.name}
-                      className="max-w-full max-h-full object-contain drop-shadow-md z-10 transition-transform duration-300 group-hover:scale-105"
-                      loading={idx === 0 ? "eager" : "lazy"}
-                      width={160}
-                      height={160}
-                    />
+                    <div className="w-full h-full z-10 flex items-center justify-center rounded-xl overflow-hidden">
+                      <ProductImageFrame
+                        product={product}
+                        compact
+                        className="max-w-full max-h-full object-contain drop-shadow-md transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

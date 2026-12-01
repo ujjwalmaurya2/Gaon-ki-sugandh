@@ -156,7 +156,7 @@ export const OffersTab: React.FC = () => {
         o.title.toLowerCase().includes(q) ||
         (o.subtitle && o.subtitle.toLowerCase().includes(q)) ||
         (o.description && o.description.toLowerCase().includes(q)) ||
-        o.badgeText.toLowerCase().includes(q);
+        (o.badgeText ?? '').toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
   }, [offers, filterStatus, searchQuery]);
@@ -500,7 +500,7 @@ export const OffersTab: React.FC = () => {
                     {formData.title || 'Enter Campaign Headline'}
                   </h4>
                   <p className="text-[11px] text-white/90 line-clamp-1">
-                    {formData.subtitle || 'Sub-headline describing organic savings'}
+                    {formData.subtitle || 'Sub-headline describing store savings'}
                   </p>
                   <div className="pt-2 flex items-center justify-between">
                     <span className="text-[10px] text-white/80">
@@ -525,7 +525,7 @@ export const OffersTab: React.FC = () => {
                     required
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="e.g. Organic Harvest Festival Bumper Sale"
+                    placeholder="e.g. Traditional Kitchen Staples Sale"
                     className="w-full px-3 py-2 border border-brand-border rounded-xl font-bold outline-none focus:border-brand-green"
                   />
                 </div>
@@ -548,7 +548,7 @@ export const OffersTab: React.FC = () => {
                   type="text"
                   value={formData.subtitle}
                   onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
-                  placeholder="e.g. Flat 30% OFF on all cold-pressed oils & fresh stone flours"
+                  placeholder="e.g. Save up to 20% on traditional edible oils & everyday flours"
                   className="w-full px-3 py-2 border border-brand-border rounded-xl outline-none focus:border-brand-green"
                 />
               </div>

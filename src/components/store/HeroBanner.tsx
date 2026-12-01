@@ -1,93 +1,139 @@
 import React from 'react';
 import { useStore } from '../../context/StoreContext';
-import { ArrowRight, Sparkles, ShieldCheck, Flame, Droplets, Heart } from 'lucide-react';
+import { BRAND_SLOGANS, getWhatsAppUrl } from '../../data/brandInfo';
+import { ArrowRight, MessageCircle, Sparkles, Tag } from 'lucide-react';
 
 export const HeroBanner: React.FC = () => {
-  const { settings, setSelectedCategory, applyCoupon, products } = useStore();
-  // Lowest live price in the category, so the tile never shows a stale hard-coded price.
-  const dairyFrom = Math.min(...products.filter((p) => p.category === 'dairy').flatMap((p) => p.variants.map((v) => v.sellingPrice)));
+  const { settings, setSelectedCategory, setSearchQuery, applyCoupon, products } = useStore();
+
+  const dryFruitsPrices = products
+    .filter((p) => p.isAvailable && p.category === 'dry-fruits')
+    .flatMap((p) => p.variants.map((v) => v.sellingPrice));
+  const dryFruitsFrom = dryFruitsPrices.length > 0 ? Math.min(...dryFruitsPrices) : Infinity;
+
+  const scrollToProducts = (cat: 'all' | 'dry-fruits' = 'all') => {
+    setSearchQuery('');
+    setSelectedCategory(cat);
+    const el = document.getElementById('products-grid-section');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
-    <div className="hidden md:block max-w-7xl mx-auto px-3 sm:px-6 pt-3 pb-2">
-      {/* Main Promo Grid */}
+    <section aria-label="Gaon Ki Sugandh brand mission" className="max-w-7xl mx-auto px-3 sm:px-6 pt-3 pb-2">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {/* Main Big Feature Banner */}
-        <div className="md:col-span-2 relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-green to-brand-greenDark p-5 sm:p-7 text-white shadow-soft flex flex-col justify-between min-h-[180px] sm:min-h-[220px]">
-          {/* Subtle background graphics */}
-          <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-15 pointer-events-none">
+        {/* Main Brand Hero Card */}
+        <div className="md:col-span-2 relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-green to-brand-greenDark p-5 sm:p-7 text-white shadow-soft flex flex-col justify-between min-h-[210px]">
+          <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-15 pointer-events-none" aria-hidden="true">
             <svg viewBox="0 0 200 200" className="w-full h-full fill-current text-white">
-              <path d="M45,-60C58,-52,68,-39,72,-25C76,-11,74,4,69,19C64,34,56,48,44,58C32,68,16,73,0,73C-16,73,-32,68,-45,58C-58,48,-68,34,-72,18C-76,2,-74,-15,-67,-30C-60,-45,-48,-57,-34,-64C-20,-71,-5,-73,9,-70C23,-67,32,-68,45,-60Z" transform="translate(100 100)" />
+              <path
+                d="M45,-60C58,-52,68,-39,72,-25C76,-11,74,4,69,19C64,34,56,48,44,58C32,68,16,73,0,73C-16,73,-32,68,-45,58C-58,48,-68,34,-72,18C-76,2,-74,-15,-67,-30C-60,-45,-48,-57,-34,-64C-20,-71,-5,-73,9,-70C23,-67,32,-68,45,-60Z"
+                transform="translate(100 100)"
+              />
             </svg>
           </div>
 
-          <div className="relative z-10 max-w-md">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-brand-yellow text-brand-dark text-[11px] font-black rounded-full uppercase tracking-wider mb-2.5 shadow-xs">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{settings.promoBannerDiscount}</span>
+          <div className="relative z-10 max-w-2xl space-y-2.5">
+            {/* Official Hindi + English Slogans */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-brand-yellow text-brand-dark text-[11px] font-black rounded-full tracking-wide shadow-xs">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>{BRAND_SLOGANS.primaryHindi}</span>
+                <span className="hidden xs:inline font-bold opacity-85">
+                  — {BRAND_SLOGANS.primaryEnglish}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white/15 border border-white/25 text-white text-[10px] sm:text-[11px] font-bold rounded-full">
+                <span>{BRAND_SLOGANS.mottoHindi}</span>
+                <span className="hidden sm:inline text-white/85 font-medium">
+                  ({BRAND_SLOGANS.mottoEnglish})
+                </span>
+              </span>
             </div>
-            
-            <h1 className="text-xl sm:text-3xl font-black tracking-tight leading-tight uppercase">
-              {settings.promoBannerText}
+
+            <h1 className="text-lg sm:text-2xl lg:text-[28px] font-black tracking-tight leading-snug">
+              {BRAND_SLOGANS.heroHeadline}
             </h1>
-            
-            <p className="text-xs sm:text-sm text-white/90 mt-1.5 font-medium line-clamp-2">
-              {settings.promoBannerSubtext}
+
+            <p className="text-xs sm:text-sm text-white/95 font-medium leading-relaxed max-w-xl">
+              {BRAND_SLOGANS.heroSubtext}
+            </p>
+
+            <p className="text-[11px] sm:text-xs text-brand-yellowPale/95 font-semibold leading-relaxed max-w-xl">
+              “{BRAND_SLOGANS.missionStatement}” — {BRAND_SLOGANS.heroSupportingLine}
             </p>
           </div>
 
-          <div className="relative z-10 pt-4 flex flex-wrap items-center gap-3">
+          <div className="relative z-10 pt-4 flex flex-wrap items-center gap-2.5">
             <button
-              onClick={() => {
-                setSelectedCategory('oils');
-                const el = document.getElementById('products-grid-section');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="px-5 py-2.5 bg-brand-yellow hover:bg-yellow-400 text-brand-dark rounded-xl text-xs sm:text-sm font-black flex items-center gap-2 shadow-sm transition-transform active:scale-95"
+              type="button"
+              onClick={() => scrollToProducts('all')}
+              className="px-4 sm:px-5 py-2.5 bg-brand-yellow hover:bg-yellow-400 text-brand-dark rounded-xl text-xs sm:text-sm font-black flex items-center gap-2 shadow-sm transition-transform active:scale-95"
             >
-              <span>Explore Oils</span>
+              <span>Explore Our Products</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
-            <button
-              onClick={() => applyCoupon(settings.promoBannerCode)}
-              className="px-3.5 py-2 bg-white/20 hover:bg-white/30 backdrop-blur-sm border border-white/40 text-white rounded-xl text-xs font-bold transition-colors"
+            <a
+              href={getWhatsAppUrl('Hello Gaon Ki Sugandh, I would like to place an order on WhatsApp.')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-2.5 bg-white text-brand-greenDark hover:bg-emerald-50 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 shadow-sm transition-colors"
             >
-              Coupon: <span className="text-brand-yellow font-black">{settings.promoBannerCode}</span>
-            </button>
+              <MessageCircle className="w-4 h-4 text-brand-green shrink-0" />
+              <span>Order on WhatsApp</span>
+            </a>
+
+            {settings.promoBannerCode && (
+              <button
+                type="button"
+                onClick={() => applyCoupon(settings.promoBannerCode)}
+                className="px-3 py-2 bg-white/15 hover:bg-white/25 border border-white/30 text-white rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors"
+              >
+                <Tag className="w-3.5 h-3.5 text-brand-yellow" />
+                <span>
+                  Code: <strong className="text-brand-yellow font-black">{settings.promoBannerCode}</strong>
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Side Mini Highlight Banner */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-400 via-brand-yellow to-yellow-500 p-5 text-brand-dark shadow-soft flex flex-col justify-between min-h-[170px]">
-          <div>
-            <div className="inline-block px-2 py-0.5 bg-brand-green text-white text-[10px] font-black rounded-md uppercase tracking-wider mb-2">
-              Ghee & Dairy
+        {/* Side Highlight Card (Desktop & Tablet) */}
+        <div className="hidden md:flex relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-300 via-brand-yellow to-yellow-500 p-5 text-brand-dark shadow-soft flex-col justify-between min-h-[190px]">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-block px-2 py-0.5 bg-brand-green text-white text-[10px] font-black rounded-md uppercase tracking-wider">
+                Jaivik Apnao, Jeevan Bachao
+              </span>
+              <img
+                src="/brand/logo.png"
+                alt="Gaon Ki Sugandh brand emblem"
+                className="w-9 h-9 object-contain shrink-0"
+              />
             </div>
-            <h3 className="text-base sm:text-lg font-black leading-tight text-brand-dark">
-              Desi Ghee & Dairy Staples
-            </h3>
-            <p className="text-xs text-brand-dark/80 mt-1 font-medium">
-              Browse our ghee and dairy range.
+            <h2 className="text-base sm:text-lg font-black leading-tight text-brand-dark">
+              Mamra Badaam, Desi Gud, Aata &amp; Sarson Tel
+            </h2>
+            <p className="text-xs text-brand-dark/85 font-medium leading-relaxed">
+              45 everyday provisions from our Prayagraj store—dry fruits, pulses, rice varieties, oils, flours &amp; Hathras hing.
             </p>
           </div>
 
-          <div className="pt-3 flex items-center justify-between">
-            <span className="text-xs font-black text-brand-greenDark bg-white/80 px-2 py-1 rounded-md">
-              {Number.isFinite(dairyFrom) ? `From ₹${dairyFrom}` : 'See range'}
+          <div className="pt-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-black text-brand-greenDark bg-white/85 px-2.5 py-1 rounded-lg">
+              {Number.isFinite(dryFruitsFrom) ? `Dry Fruits from ₹${dryFruitsFrom}` : 'Explore Catalog'}
             </span>
             <button
-              onClick={() => {
-                setSelectedCategory('dairy');
-                const el = document.getElementById('products-grid-section');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }}
+              type="button"
+              onClick={() => scrollToProducts('dry-fruits')}
               className="px-3 py-1.5 bg-brand-dark hover:bg-black text-white text-xs font-bold rounded-lg flex items-center gap-1 transition-colors"
             >
-              Shop Ghee
+              <span>Shop Range</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

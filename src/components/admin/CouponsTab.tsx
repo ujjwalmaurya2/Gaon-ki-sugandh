@@ -164,7 +164,7 @@ export const CouponsTab: React.FC = () => {
                   type="text"
                   value={newCoupon.description}
                   onChange={(e) => setNewCoupon({ ...newCoupon, description: e.target.value })}
-                  placeholder="e.g. ₹50 off on pure organic staples"
+                  placeholder="e.g. ₹50 off on traditional pantry staples"
                   className="w-full px-3 py-2 border border-brand-border rounded-xl font-medium outline-none"
                 />
               </div>

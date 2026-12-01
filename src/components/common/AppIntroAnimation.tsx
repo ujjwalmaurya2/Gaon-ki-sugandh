@@ -133,27 +133,13 @@ export const AppIntroAnimation: React.FC = () => {
           {/* Subtle pulsating halo ring */}
           <div className="absolute -inset-2.5 rounded-3xl bg-brand-green/15 blur-md animate-pulse pointer-events-none" />
 
-          {/* Existing Brand Icon */}
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-brand-green flex items-center justify-center text-brand-yellow shadow-xl shadow-brand-green/25 relative border border-brand-greenDark">
-            <svg 
-              className="w-10 h-10 sm:w-12 sm:h-12" 
-              viewBox="0 0 24 24" 
-              fill="none" 
-              stroke="currentColor"
-            >
-              <path 
-                d="M12 2L4 9v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-8-7z" 
-                fill="#086518" 
-                stroke="#F8CB46" 
-                strokeWidth="1.5"
-              />
-              <path 
-                d="M12 8c-2 2-3 4-3 6a3 3 0 0 0 6 0c0-2-1-4-3-6z" 
-                fill="#F8CB46" 
-                stroke="#FFFFFF" 
-                strokeWidth="1"
-              />
-            </svg>
+          {/* Official Brand Emblem */}
+          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white/95 flex items-center justify-center shadow-xl shadow-brand-green/20 relative border border-brand-green/30 p-2 overflow-hidden">
+            <img
+              src="/brand/logo.png"
+              alt="Gaon Ki Sugandh"
+              className="w-full h-full object-contain"
+            />
           </div>
         </div>
 
@@ -193,7 +179,7 @@ export const AppIntroAnimation: React.FC = () => {
         >
           <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/90 text-brand-greenDark text-[11px] font-bold rounded-full border border-brand-green/25 shadow-2xs">
             <span className="w-1.5 h-1.5 rounded-full bg-brand-green animate-pulse" />
-            <span>Direct From Certified Village Farms</span>
+            <span>Milawat Ke Khilaf Jang • Jaivik Apnao, Jeevan Bachao</span>
           </span>
         </div>
       </div>

@@ -133,7 +133,7 @@ export const CartDrawer: React.FC = () => {
                 <div>
                   <h3 className="text-lg font-bold text-brand-dark">Your cart is empty</h3>
                   <p className="text-xs text-brand-muted mt-1 max-w-xs mx-auto">
-                    Browse oils, atta, dals and everyday essentials.
+                    Browse dry fruits, natural sweeteners, dals, rice, edible oils, flours & Hathras hing.
                   </p>
                 </div>
                 <button
@@ -189,7 +189,7 @@ export const CartDrawer: React.FC = () => {
                       className="flex items-center gap-2.5 sm:gap-3 p-2.5 bg-brand-bg rounded-xl border border-brand-border"
                     >
                       <img 
-                        src={item.image} 
+                        src={!item.image || item.image.endsWith('placeholder.svg') ? '/brand/logo.png' : item.image} 
                         alt={item.productName}
                         className="w-12 h-12 sm:w-14 sm:h-14 object-contain rounded-lg bg-white p-1 border border-brand-border shrink-0 shadow-2xs" 
                       />

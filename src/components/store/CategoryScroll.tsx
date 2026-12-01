@@ -69,7 +69,7 @@ export const MobileCategoryScroll: React.FC = () => {
         className="w-full min-w-0 max-w-full flex flex-nowrap gap-2 overflow-x-auto no-scrollbar scroll-touch snap-x snap-mandatory px-0.5 pb-0.5 overscroll-x-contain"
         style={{ WebkitOverflowScrolling: 'touch' }}
         role="tablist"
-        aria-label="Organic grocery categories slider"
+        aria-label="Grocery and provisions categories slider"
       >
         {/* All Staples Pill */}
         <button
@@ -84,7 +84,7 @@ export const MobileCategoryScroll: React.FC = () => {
               : 'border-brand-border/80 bg-white hover:border-brand-green/40'
           }`}
         >
-          <div className="relative mb-0.5 shrink-0">
+          <div className="relative mb-0.5 transition-transform duration-300 group-hover:scale-110 shrink-0">
             <AnimatedCategoryIcon categoryId="all" size={36} />
             {selectedCategory === 'all' && (
               <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-brand-green" />
@@ -118,7 +118,7 @@ export const MobileCategoryScroll: React.FC = () => {
                   : 'border-brand-border/80 bg-white hover:border-brand-green/40'
               }`}
             >
-              <div className="relative mb-0.5 shrink-0">
+              <div className="relative mb-0.5 transition-transform duration-300 group-hover:scale-110 shrink-0">
                 <AnimatedCategoryIcon categoryId={cat.id as CategoryId} size={36} />
                 {isSelected && (
                   <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-brand-green" />
@@ -185,7 +185,7 @@ export const CategoryScroll: React.FC = () => {
         className="w-full min-w-0 max-w-full flex flex-nowrap gap-3 sm:gap-4 overflow-x-auto no-scrollbar scroll-touch snap-x snap-mandatory pb-3 pt-1 px-1 overscroll-x-contain"
         style={{ WebkitOverflowScrolling: 'touch' }}
         role="region"
-        aria-label="Organic grocery categories slider"
+        aria-label="Grocery and provisions categories slider"
       >
         {/* 'All Staples' Pill */}
         <button
@@ -198,7 +198,7 @@ export const CategoryScroll: React.FC = () => {
           }`}
         >
           {/* Animated AI Icon Container */}
-          <div className="relative mb-1.5 transition-transform duration-300 group-hover:scale-105 shrink-0">
+          <div className="relative mb-1.5 transition-transform duration-300 group-hover:scale-110 shrink-0">
             <AnimatedCategoryIcon categoryId="all" size={54} />
             {selectedCategory === 'all' && (
               <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-brand-green ring-2 ring-white" />
@@ -233,7 +233,7 @@ export const CategoryScroll: React.FC = () => {
               }`}
             >
               {/* Animated AI Icon Container */}
-              <div className="relative mb-1.5 transition-transform duration-300 group-hover:scale-105 shrink-0">
+              <div className="relative mb-1.5 transition-transform duration-300 group-hover:scale-110 shrink-0">
                 <AnimatedCategoryIcon categoryId={cat.id as CategoryId} size={54} />
                 {isSelected && (
                   <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-brand-green ring-2 ring-white" />

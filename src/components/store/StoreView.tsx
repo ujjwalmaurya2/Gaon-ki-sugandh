@@ -6,6 +6,13 @@ import { FeaturedProductCarousel } from './FeaturedProductCarousel';
 import { StoreOffersSection } from './StoreOffersSection';
 import { ProductCard } from './ProductCard';
 import { TrustSection } from './TrustSection';
+import {
+  CoreCategoriesGuideSection,
+  OilEducationSection,
+  JaggeryEducationSection,
+  AboutFounderSection,
+  StoreContactSection,
+} from './BrandStorySections';
 import { Footer } from './Footer';
 import { AnimatedCategoryIcon } from './AnimatedCategoryIcons';
 import { CATEGORIES } from '../../data/mockData';
@@ -211,7 +218,7 @@ export const StoreView: React.FC = () => {
                   : activeOffer
                   ? `Bumper Deal: ${activeOffer.title}`
                   : selectedCategory === 'all' 
-                  ? 'Everyday Organic Essentials' 
+                  ? 'Everyday Pantry & Kitchen Staples' 
                   : `${activeCategoryInfo?.name || selectedCategory.toUpperCase()} Selection`}
               </span>
               <span className="text-xs font-bold text-brand-muted bg-brand-bg px-2 py-0.5 rounded-full border border-brand-border">
@@ -266,9 +273,9 @@ export const StoreView: React.FC = () => {
             <div className="w-16 h-16 mx-auto rounded-full bg-brand-yellowPale flex items-center justify-center text-brand-dark">
               <Search className="w-8 h-8 text-brand-muted" />
             </div>
-            <h3 className="text-base font-bold text-brand-dark">No organic products found</h3>
+            <h3 className="text-base font-bold text-brand-dark">No matching products found</h3>
             <p className="text-xs text-brand-muted">
-              We couldn't find any products matching your current filters. Try searching for "mustard oil", "atta", or "dal".
+              We couldn't find any products matching your current filters. Try searching for "mamra badaam", "arhar daal", "basmati", or "hing".
             </p>
             <button
               onClick={() => {
@@ -312,10 +319,25 @@ export const StoreView: React.FC = () => {
         </div>
       )}
 
-      {/* 7. Brand Trust & Authenticity Section */}
+      {/* 7. Store Trust & Reliability Highlights */}
       <TrustSection />
 
-      {/* 8. Comprehensive Footer */}
+      {/* 8. Brochure 9-Category Overview & Live Catalog Mapping */}
+      <CoreCategoriesGuideSection />
+
+      {/* 9. Educational Section: Cold-Pressed Oil vs. Other Oils */}
+      <OilEducationSection />
+
+      {/* 10. Educational Section: Pure Desi Jaggery vs. Refined Sugar */}
+      <JaggeryEducationSection />
+
+      {/* 11. About Us & Leadership */}
+      <AboutFounderSection />
+
+      {/* 12. Civil Lines Prayagraj Store & WhatsApp Enquiry */}
+      <StoreContactSection />
+
+      {/* 13. Comprehensive Footer */}
       <Footer />
     </div>
   );

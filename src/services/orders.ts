@@ -33,7 +33,7 @@ function mapItems(r: any, catalogue: Product[]): CartItem[] {
     return {
       productId: it.product_id, productName: it.product_name, variantId: it.variant_id, variantName: it.variant_name,
       image: p?.image ?? '/products/placeholder.svg', sellingPrice: toRupees(it.unit_price_paise), mrp: toRupees(it.unit_mrp_paise),
-      quantity: it.quantity, maxStock: it.quantity, sku: it.sku, category: (p?.category ?? 'essentials') as CategoryId,
+      quantity: it.quantity, maxStock: it.quantity, sku: it.sku, category: (p?.category ?? 'dry-fruits') as CategoryId,
     };
   });
 }

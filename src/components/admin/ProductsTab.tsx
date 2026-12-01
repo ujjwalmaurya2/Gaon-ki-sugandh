@@ -27,6 +27,7 @@ export const ProductsTab: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [showArchived, setShowArchived] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isAddingNew, setIsAddingNew] = useState(false);
 
@@ -47,6 +48,12 @@ export const ProductsTab: React.FC = () => {
     category: CategoryId;
     origin: string;
     description: string;
+    heritageAndProcess: string;
+    brandPhilosophy: string;
+    purityHighlightsText: string;
+    ingredients: string;
+    storageInfo: string;
+    claimsVerificationStatus: string;
     image: string;
     imagePath?: string;
     isFeatured: boolean;
@@ -56,9 +63,15 @@ export const ProductsTab: React.FC = () => {
   }>({
     name: '',
     hindiName: '',
-    category: 'oils',
+    category: 'dry-fruits',
     origin: '',
     description: '',
+    heritageAndProcess: '',
+    brandPhilosophy: '',
+    purityHighlightsText: '',
+    ingredients: '',
+    storageInfo: '',
+    claimsVerificationStatus: '',
     image: '/products/placeholder.svg',
     isFeatured: false,
     isAvailable: true,
@@ -72,9 +85,15 @@ export const ProductsTab: React.FC = () => {
     setFormData({
       name: '',
       hindiName: '',
-      category: 'oils',
+      category: 'dry-fruits',
       origin: '',
       description: '',
+      heritageAndProcess: '',
+      brandPhilosophy: '',
+      purityHighlightsText: '',
+      ingredients: '',
+      storageInfo: '',
+      claimsVerificationStatus: '',
       image: '/products/placeholder.svg',
       imagePath: undefined,
       isFeatured: false,
@@ -103,6 +122,12 @@ export const ProductsTab: React.FC = () => {
       category: p.category,
       origin: p.origin,
       description: p.description,
+      heritageAndProcess: p.heritageAndProcess ?? '',
+      brandPhilosophy: p.brandPhilosophy ?? '',
+      purityHighlightsText: (p.purityHighlights ?? []).join('\n'),
+      ingredients: p.ingredients ?? '',
+      storageInfo: p.storageInfo ?? '',
+      claimsVerificationStatus: p.claimsVerificationStatus ?? '',
       image: p.image,
       imagePath: p.imagePath,
       isFeatured: p.isFeatured,
@@ -194,7 +219,16 @@ export const ProductsTab: React.FC = () => {
 
     setIsSaving(true);
     // imagePath carries a storage path or a bundled /products/... asset; fall back to a typed URL.
-    const data = { ...formData, imagePath: formData.imagePath ?? formData.image };
+    const purityHighlights = formData.purityHighlightsText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const { purityHighlightsText: _ignoredHighlights, ...restForm } = formData;
+    const data = {
+      ...restForm,
+      purityHighlights: purityHighlights.length > 0 ? purityHighlights : undefined,
+      imagePath: formData.imagePath ?? formData.image,
+    };
     const ok = editingProduct
       ? await updateProduct({ ...editingProduct, ...data })
       : await addProduct(data);
@@ -257,7 +291,11 @@ export const ProductsTab: React.FC = () => {
   };
 
   // Filter
+  const activeCatSet = new Set(CATEGORIES.map((c) => c.id));
+  const archivedCount = products.filter((p) => !activeCatSet.has(p.category) || !p.isAvailable).length;
   const filteredProducts = products.filter((p) => {
+    const isArchived = !activeCatSet.has(p.category) || !p.isAvailable;
+    if (!showArchived && isArchived) return false;
     const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.origin.toLowerCase().includes(searchQuery.toLowerCase());
@@ -274,7 +312,7 @@ export const ProductsTab: React.FC = () => {
             Product Catalogue
           </h2>
           <p className="text-xs text-brand-muted">
-            Manage organic grocery products, variants, selling prices, and featured items ({products.length} total).
+            Manage grocery &amp; provision products, variants, selling prices, and featured items ({products.length} total).
           </p>
         </div>
 
@@ -302,6 +340,18 @@ export const ProductsTab: React.FC = () => {
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
+
+          {archivedCount > 0 && (
+            <label className="flex items-center gap-1.5 px-3 py-2 bg-white border border-brand-border rounded-xl text-xs font-semibold text-brand-muted cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showArchived}
+                onChange={(e) => setShowArchived(e.target.checked)}
+                className="accent-brand-green w-3.5 h-3.5"
+              />
+              <span>Show Archived ({archivedCount})</span>
+            </label>
+          )}
 
           {/* Add Product Button */}
           <button
@@ -340,7 +390,7 @@ export const ProductsTab: React.FC = () => {
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2.5">
                         <img 
-                          src={p.image} 
+                          src={!p.image || p.image.endsWith('placeholder.svg') ? '/brand/logo.png' : p.image} 
                           alt={p.name} 
                           className="w-12 h-12 rounded-xl object-contain bg-white border border-brand-border shrink-0 p-1 shadow-2xs" 
                         />
@@ -400,11 +450,23 @@ export const ProductsTab: React.FC = () => {
                               </button>
                             </div>
                             <span className="text-[10px] text-brand-green block font-semibold">{p.hindiName}</span>
-                            {p.isFeatured && (
-                              <span className="inline-block text-[9px] font-black bg-brand-yellow text-brand-dark px-1.5 py-0.2 rounded mt-0.5">
-                                ⭐ Featured
-                              </span>
-                            )}
+                            <div className="flex flex-wrap gap-1 mt-0.5">
+                              {p.isFeatured && (
+                                <span className="inline-block text-[9px] font-black bg-brand-yellow text-brand-dark px-1.5 py-0.2 rounded">
+                                  ⭐ Featured
+                                </span>
+                              )}
+                              {(!p.image || p.image.endsWith('placeholder.svg')) && (
+                                <span className="inline-block text-[9px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded">
+                                  Photo Pending
+                                </span>
+                              )}
+                              {p.tags?.some((t) => /confirm/i.test(t)) && (
+                                <span className="inline-block text-[9px] font-bold bg-blue-50 text-blue-800 border border-blue-200 px-1.5 py-0.2 rounded">
+                                  Needs Admin Confirm
+                                </span>
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -521,7 +583,7 @@ export const ProductsTab: React.FC = () => {
             {/* Header */}
             <div className="px-5 py-4 border-b border-brand-border bg-brand-bg flex items-center justify-between">
               <h3 className="text-base font-black text-brand-dark">
-                {editingProduct ? `Edit Product: ${editingProduct.name}` : 'Add New Organic Product'}
+                {editingProduct ? `Edit Product: ${editingProduct.name}` : 'Add New Product'}
               </h3>
               <button
                 onClick={() => {
@@ -554,7 +616,7 @@ export const ProductsTab: React.FC = () => {
                     required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g. Cold-Pressed Sesame Oil"
+                    placeholder="e.g. Yellow Mustard Oil"
                     className="w-full px-3 py-2 border border-brand-border rounded-xl font-bold text-brand-dark bg-white outline-none focus:border-brand-green"
                   />
                 </div>
@@ -565,7 +627,7 @@ export const ProductsTab: React.FC = () => {
                     type="text"
                     value={formData.hindiName}
                     onChange={(e) => setFormData({ ...formData, hindiName: e.target.value })}
-                    placeholder="e.g. कच्ची घानी तिल का तेल"
+                    placeholder="e.g. पीली सरसों का तेल"
                     className="w-full px-3 py-2 border border-brand-border rounded-xl font-semibold text-brand-dark bg-white outline-none focus:border-brand-green"
                   />
                 </div>
@@ -590,7 +652,7 @@ export const ProductsTab: React.FC = () => {
                     type="text"
                     value={formData.origin}
                     onChange={(e) => setFormData({ ...formData, origin: e.target.value })}
-                    placeholder="e.g. Bundelkhand, MP"
+                    placeholder="e.g. Selected Produce"
                     className="w-full px-3 py-2 border border-brand-border rounded-xl font-medium outline-none focus:border-brand-green"
                   />
                 </div>
@@ -632,13 +694,71 @@ export const ProductsTab: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-brand-dark mb-1">Description</label>
+                <label className="block font-bold text-brand-dark mb-1">Short Summary Description</label>
                 <textarea
                   rows={2}
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full px-3 py-2 border border-brand-border rounded-xl font-medium outline-none focus:border-brand-green"
                 />
+              </div>
+
+              <div className="border border-brand-border rounded-2xl p-3 bg-brand-bg/50 space-y-3">
+                <span className="font-bold text-brand-dark uppercase tracking-wider text-[11px] block">
+                  5-Part Standardized Product Description
+                </span>
+
+                <div>
+                  <label className="block font-bold text-brand-dark mb-1">1. Heritage &amp; Traditional Process</label>
+                  <textarea
+                    rows={3}
+                    value={formData.heritageAndProcess}
+                    onChange={(e) => setFormData({ ...formData, heritageAndProcess: e.target.value })}
+                    className="w-full px-3 py-2 border border-brand-border rounded-xl font-medium bg-white outline-none focus:border-brand-green"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-brand-dark mb-1">2. Brand Philosophy (Gaon Ki Sugandh)</label>
+                  <textarea
+                    rows={3}
+                    value={formData.brandPhilosophy}
+                    onChange={(e) => setFormData({ ...formData, brandPhilosophy: e.target.value })}
+                    className="w-full px-3 py-2 border border-brand-border rounded-xl font-medium bg-white outline-none focus:border-brand-green"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-brand-dark mb-1">3. Quality &amp; Purity Highlights (one per line)</label>
+                  <textarea
+                    rows={3}
+                    value={formData.purityHighlightsText}
+                    onChange={(e) => setFormData({ ...formData, purityHighlightsText: e.target.value })}
+                    placeholder="One uppercase highlight per line"
+                    className="w-full px-3 py-2 border border-brand-border rounded-xl font-medium bg-white outline-none focus:border-brand-green"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-brand-dark mb-1">4. Ingredients</label>
+                    <textarea
+                      rows={2}
+                      value={formData.ingredients}
+                      onChange={(e) => setFormData({ ...formData, ingredients: e.target.value })}
+                      className="w-full px-3 py-2 border border-brand-border rounded-xl font-medium bg-white outline-none focus:border-brand-green"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-brand-dark mb-1">5. Storage Instructions</label>
+                    <textarea
+                      rows={2}
+                      value={formData.storageInfo}
+                      onChange={(e) => setFormData({ ...formData, storageInfo: e.target.value })}
+                      className="w-full px-3 py-2 border border-brand-border rounded-xl font-medium bg-white outline-none focus:border-brand-green"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Variants Section */}
@@ -874,7 +994,7 @@ export const ProductsTab: React.FC = () => {
                   required
                   value={renameEnglish}
                   onChange={(e) => setRenameEnglish(e.target.value)}
-                  placeholder="e.g. Cold-Pressed Sesame Oil"
+                  placeholder="e.g. Yellow Mustard Oil"
                   className="w-full px-3 py-2 border-2 border-brand-border focus:border-brand-green rounded-xl text-xs font-bold text-brand-dark outline-none transition-colors"
                   autoFocus
                 />

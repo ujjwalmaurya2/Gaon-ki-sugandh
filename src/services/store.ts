@@ -1,6 +1,7 @@
 // Catalogue, settings and promotions: Supabase rows <-> the existing UI types.
 // Money is paise in the database and rupees in the UI; conversion happens only here.
 import { requireSupabase } from '../lib/supabase';
+import { BRAND_CONTACT, LEGACY_TEMPLATE_DEFAULTS } from '../data/brandInfo';
 import type { BumperOffer, CategoryId, Coupon, Product, ProductVariant, StoreSettings } from '../types';
 
 export const toRupees = (paise: number | null | undefined) => (paise ?? 0) / 100;
@@ -32,10 +33,19 @@ export function imageUrl(path: string | null | undefined): string {
 // ---------------------------------------------------------------------------
 // Catalogue
 // ---------------------------------------------------------------------------
-const PRODUCT_SELECT = `id, slug, category_id, name, hindi_name, description, long_description, origin, shelf_life,
+const PRODUCT_SELECT_LEGACY = `id, slug, category_id, name, hindi_name, description, long_description, origin, shelf_life,
   storage_info, tags, is_featured, is_active, sort_order,
   product_variants(id, sku, name, price_paise, mrp_paise, stock_on_hand, stock_reserved, low_stock_threshold, is_active, sort_order),
   product_images(storage_path, is_primary, sort_order)`;
+
+const PRODUCT_SELECT = `id, slug, category_id, name, hindi_name, description, long_description, heritage_and_process, brand_philosophy,
+  purity_highlights, ingredients, claims_verification_status, origin, shelf_life,
+  storage_info, tags, is_featured, is_active, sort_order,
+  product_variants(id, sku, name, price_paise, mrp_paise, stock_on_hand, stock_reserved, low_stock_threshold, is_active, sort_order),
+  product_images(storage_path, is_primary, sort_order)`;
+
+const isMissingColumnError = (err: { code?: string; message?: string } | null | undefined) =>
+  Boolean(err && (err.code === '42703' || err.code === 'PGRST204' || /does not exist|schema cache/i.test(err.message ?? '')));
 
 function mapProduct(r: any): Product {
   const variants: ProductVariant[] = [...(r.product_variants ?? [])]
@@ -54,7 +64,13 @@ function mapProduct(r: any): Product {
   const img = [...(r.product_images ?? [])].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order)[0];
   return {
     id: r.id, slug: r.slug, name: r.name, hindiName: r.hindi_name ?? '', category: r.category_id as CategoryId,
-    description: r.description ?? '', longDescription: r.long_description ?? undefined, origin: r.origin ?? '',
+    description: r.description ?? '', longDescription: r.long_description ?? undefined,
+    heritageAndProcess: r.heritage_and_process ?? undefined,
+    brandPhilosophy: r.brand_philosophy ?? undefined,
+    purityHighlights: Array.isArray(r.purity_highlights) ? r.purity_highlights : undefined,
+    ingredients: r.ingredients ?? undefined,
+    claimsVerificationStatus: r.claims_verification_status ?? undefined,
+    origin: r.origin ?? '',
     image: imageUrl(img?.storage_path), imagePath: img?.storage_path, variants,
     isFeatured: r.is_featured, isAvailable: r.is_active,
     lowStockThreshold: variants[0]?.lowStockThreshold ?? 5, sortOrder: r.sort_order,
@@ -64,9 +80,15 @@ function mapProduct(r: any): Product {
 
 // RLS decides what comes back: customers get published items, staff also get drafts.
 export async function fetchProducts(): Promise<Product[]> {
-  const { data, error } = await requireSupabase().from('products').select(PRODUCT_SELECT).order('sort_order').order('name');
-  if (error) fail(error);
-  return (data ?? []).map(mapProduct);
+  const db = requireSupabase();
+  const primary = await db.from('products').select(PRODUCT_SELECT).order('sort_order').order('name');
+  if (!primary.error) return (primary.data ?? []).map(mapProduct);
+  if (isMissingColumnError(primary.error)) {
+    const legacy = await db.from('products').select(PRODUCT_SELECT_LEGACY).order('sort_order').order('name');
+    if (legacy.error) fail(legacy.error);
+    return (legacy.data ?? []).map(mapProduct);
+  }
+  fail(primary.error);
 }
 
 const slugify = (s: string) =>
@@ -85,20 +107,39 @@ export async function uploadProductImage(file: File): Promise<string> {
 // Saves product content, image and variants. Stock edits become audited ledger movements.
 export async function saveProduct(p: Product, existing?: Product): Promise<void> {
   const db = requireSupabase();
-  const row = {
+  const baseRow = {
     category_id: p.category, name: p.name.trim(), hindi_name: p.hindiName?.trim() || null,
     description: p.description?.trim() || null, long_description: p.longDescription?.trim() || null,
-    origin: p.origin?.trim() || null, shelf_life: p.shelfLife || null, storage_info: p.storageInfo || null,
+    origin: p.origin?.trim() || null, shelf_life: p.shelfLife || null, storage_info: p.storageInfo?.trim() || null,
     tags: p.tags ?? [], is_featured: p.isFeatured, is_active: p.isAvailable, sort_order: p.sortOrder ?? 0,
   };
+  const structuredFields = {
+    heritage_and_process: p.heritageAndProcess?.trim() || null,
+    brand_philosophy: p.brandPhilosophy?.trim() || null,
+    purity_highlights: p.purityHighlights && p.purityHighlights.length > 0 ? p.purityHighlights : null,
+    ingredients: p.ingredients?.trim() || null,
+    claims_verification_status: p.claimsVerificationStatus?.trim() || null,
+  };
+  const fullRow = { ...baseRow, ...structuredFields };
+
   let productId = p.id;
   if (!existing) {
-    const { data, error } = await db.from('products')
-      .insert({ ...row, slug: `${slugify(p.name)}-${crypto.randomUUID().slice(0, 6)}` }).select('id').single();
-    if (error) fail(error);
-    productId = data.id;
+    const slug = `${slugify(p.name)}-${crypto.randomUUID().slice(0, 6)}`;
+    const primaryInsert = await db.from('products').insert({ ...fullRow, slug }).select('id').single();
+    if (!primaryInsert.error) {
+      productId = primaryInsert.data.id;
+    } else if (isMissingColumnError(primaryInsert.error)) {
+      const legacyInsert = await db.from('products').insert({ ...baseRow, slug }).select('id').single();
+      if (legacyInsert.error) fail(legacyInsert.error);
+      productId = legacyInsert.data.id;
+    } else {
+      fail(primaryInsert.error);
+    }
   } else {
-    const { error } = await db.from('products').update(row).eq('id', p.id);
+    let { error } = await db.from('products').update(fullRow).eq('id', p.id);
+    if (isMissingColumnError(error)) {
+      ({ error } = await db.from('products').update(baseRow).eq('id', p.id));
+    }
     if (error) fail(error);
   }
 
@@ -169,15 +210,38 @@ export async function fetchSettings(): Promise<StoreSettings> {
   ]);
   if (error) fail(error);
   if (e2) fail(e2);
+  const rawContact = (s.contact_number ?? '').trim();
+  const rawWhatsapp = (s.whatsapp_number ?? '').trim();
+  const rawEmail = (s.support_email ?? '').trim();
+  const rawAddress = (s.store_address ?? '').trim();
+  const rawHours = (s.opening_hours ?? '').trim();
+
+  const contactNumber =
+    !rawContact || LEGACY_TEMPLATE_DEFAULTS.phones.has(rawContact)
+      ? BRAND_CONTACT.phoneDisplay
+      : rawContact;
+  const demoWhatsAppNumber =
+    !rawWhatsapp || LEGACY_TEMPLATE_DEFAULTS.phones.has(rawWhatsapp)
+      ? BRAND_CONTACT.phoneDisplay
+      : rawWhatsapp;
+  const supportEmail =
+    !rawEmail || LEGACY_TEMPLATE_DEFAULTS.emails.has(rawEmail) ? '' : rawEmail;
+  const storeAddress =
+    !rawAddress || LEGACY_TEMPLATE_DEFAULTS.addresses.has(rawAddress)
+      ? BRAND_CONTACT.address
+      : rawAddress;
+  const openingHours =
+    !rawHours || LEGACY_TEMPLATE_DEFAULTS.openingHours.has(rawHours) ? '' : rawHours;
+
   return {
-    storeName: s.store_name, tagline: s.tagline ?? '', logoText: s.store_name, contactNumber: s.contact_number ?? '',
-    supportEmail: s.support_email ?? '', storeAddress: s.store_address ?? '', openingHours: s.opening_hours ?? '',
+    storeName: s.store_name, tagline: s.tagline ?? '', logoText: s.store_name, contactNumber,
+    supportEmail, storeAddress, openingHours,
     deliveryFee: toRupees(s.delivery_fee_paise), freeDeliveryThreshold: toRupees(s.free_delivery_threshold_paise),
     handlingFee: toRupees(s.handling_fee_paise), minimumOrderValue: toRupees(s.minimum_order_paise),
     serviceablePincodes: (pins ?? []).map((p) => p.pincode), estimatedDeliveryTime: s.estimated_delivery_text ?? '',
     currencySymbol: '₹', promoBannerText: s.promo_banner_text ?? '', promoBannerSubtext: s.promo_banner_subtext ?? '',
     promoBannerDiscount: s.promo_banner_discount ?? '', promoBannerCode: s.promo_banner_code ?? '',
-    demoWhatsAppNumber: s.whatsapp_number ?? '', onlineOrderingEnabled: s.online_ordering_enabled,
+    demoWhatsAppNumber, onlineOrderingEnabled: s.online_ordering_enabled,
   };
 }
 

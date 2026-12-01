@@ -30,13 +30,13 @@ export const TrustSection: React.FC = () => {
       <div className="bg-brand-greenLight/60 rounded-3xl border border-brand-green/20 p-6 sm:p-10">
         <div className="text-center max-w-xl mx-auto mb-8">
           <span className="text-xs font-black uppercase tracking-wider text-brand-green bg-white px-3 py-1 rounded-full border border-brand-green/30 inline-block shadow-xs">
-            🌿 Gaon Ki Shuddhta
+            Milawat Ke Khilaf Jang • Jaivik Apnao, Jeevan Bachao
           </span>
           <h2 className="text-xl sm:text-2xl font-black text-brand-dark mt-2 tracking-tight">
             Why Families Trust Gaon Ki Sugandh
           </h2>
           <p className="text-xs sm:text-sm text-brand-muted mt-1 font-medium">
-            Bridging the gap between pure village harvests and fast, modern urban kitchens.
+            Bringing traditional Indian pantry provisions from Civil Lines, Prayagraj with transparent pricing and dependable ordering.
           </p>
         </div>
 
