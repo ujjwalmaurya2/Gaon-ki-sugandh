@@ -1,0 +1,306 @@
+{
+  "167702": {
+    "name": "Oil, flaxseed, cold pressed",
+    "fdcId": 167702,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/167702/nutrients",
+    "values": {
+      "energyKcal": 884,
+      "proteinG": 0.11,
+      "fatG": 99.98,
+      "carbohydrateG": 0,
+      "sugarsG": 0,
+      "fibreG": 0,
+      "saturatedFatG": 8.976,
+      "sodiumMg": 0
+    }
+  },
+  "168164": {
+    "name": "Raisins, golden, seedless",
+    "fdcId": 168164,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/168164/nutrients",
+    "values": {
+      "energyKcal": 301,
+      "proteinG": 3.28,
+      "fatG": 0.2,
+      "carbohydrateG": 80.02,
+      "sugarsG": 65.7,
+      "fibreG": 3.3,
+      "saturatedFatG": 0.065,
+      "sodiumMg": 24
+    }
+  },
+  "168943": {
+    "name": "Sorghum flour, whole-grain",
+    "fdcId": 168943,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/168943/nutrients",
+    "values": {
+      "energyKcal": 359,
+      "proteinG": 8.43,
+      "fatG": 3.34,
+      "carbohydrateG": 76.64,
+      "sugarsG": 1.94,
+      "fibreG": 6.6,
+      "saturatedFatG": 0.528,
+      "sodiumMg": 3
+    }
+  },
+  "169655": {
+    "name": "Sugars, granulated",
+    "fdcId": 169655,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/169655/nutrients",
+    "values": {
+      "energyKcal": 387,
+      "proteinG": 0,
+      "fatG": 0,
+      "carbohydrateG": 99.98,
+      "sugarsG": 99.8,
+      "fibreG": 0,
+      "saturatedFatG": 0,
+      "sodiumMg": 1
+    }
+  },
+  "169739": {
+    "name": "Barley flour or meal",
+    "fdcId": 169739,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/169739/nutrients",
+    "values": {
+      "energyKcal": 345,
+      "proteinG": 10.5,
+      "fatG": 1.6,
+      "carbohydrateG": 74.52,
+      "sugarsG": 0.8,
+      "fibreG": 10.1,
+      "saturatedFatG": 0.335,
+      "sodiumMg": 4
+    }
+  },
+  "169756": {
+    "name": "Rice, white, long-grain, regular, raw, unenriched",
+    "fdcId": 169756,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+    "values": {
+      "energyKcal": 365,
+      "proteinG": 7.13,
+      "fatG": 0.66,
+      "carbohydrateG": 79.95,
+      "sugarsG": 0.12,
+      "fibreG": 1.3,
+      "saturatedFatG": 0.18,
+      "sodiumMg": 5
+    }
+  },
+  "170162": {
+    "name": "Nuts, cashew nuts, raw",
+    "fdcId": 170162,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/170162/nutrients",
+    "values": {
+      "energyKcal": 553,
+      "proteinG": 18.22,
+      "fatG": 43.85,
+      "carbohydrateG": 30.19,
+      "sugarsG": 5.91,
+      "fibreG": 3.3,
+      "saturatedFatG": 7.783,
+      "sodiumMg": 12
+    }
+  },
+  "170187": {
+    "name": "Nuts, walnuts, english",
+    "fdcId": 170187,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/170187/nutrients",
+    "values": {
+      "energyKcal": 654,
+      "proteinG": 15.23,
+      "fatG": 65.21,
+      "carbohydrateG": 13.71,
+      "sugarsG": 2.61,
+      "fibreG": 6.7,
+      "saturatedFatG": 6.126,
+      "sodiumMg": 2
+    }
+  },
+  "170290": {
+    "name": "Corn flour, whole-grain, yellow",
+    "fdcId": 170290,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/170290/nutrients",
+    "values": {
+      "energyKcal": 361,
+      "proteinG": 6.93,
+      "fatG": 3.86,
+      "carbohydrateG": 76.85,
+      "sugarsG": 0.64,
+      "fibreG": 7.3,
+      "saturatedFatG": 0.543,
+      "sodiumMg": 5
+    }
+  },
+  "170567": {
+    "name": "Nuts, almonds",
+    "fdcId": 170567,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/170567/nutrients",
+    "values": {
+      "energyKcal": 579,
+      "proteinG": 21.15,
+      "fatG": 49.93,
+      "carbohydrateG": 21.55,
+      "sugarsG": 4.35,
+      "fibreG": 12.5,
+      "saturatedFatG": 3.802,
+      "sodiumMg": 1
+    }
+  },
+  "170674": {
+    "name": "Sugar, turbinado",
+    "fdcId": 170674,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/170674/nutrients",
+    "values": {
+      "energyKcal": 399,
+      "proteinG": 0,
+      "fatG": 0,
+      "carbohydrateG": 99.8,
+      "sugarsG": 99.19,
+      "fibreG": null,
+      "saturatedFatG": null,
+      "sodiumMg": 3
+    }
+  },
+  "171016": {
+    "name": "Oil, sesame, salad or cooking",
+    "fdcId": 171016,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/171016/nutrients",
+    "values": {
+      "energyKcal": 884,
+      "proteinG": 0,
+      "fatG": 100,
+      "carbohydrateG": 0,
+      "sugarsG": 0,
+      "fibreG": 0,
+      "saturatedFatG": 14.2,
+      "sodiumMg": 0
+    }
+  },
+  "171410": {
+    "name": "Oil, peanut, salad or cooking",
+    "fdcId": 171410,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/171410/nutrients",
+    "values": {
+      "energyKcal": 884,
+      "proteinG": 0,
+      "fatG": 100,
+      "carbohydrateG": 0,
+      "sugarsG": 0,
+      "fibreG": 0,
+      "saturatedFatG": 16.9,
+      "sodiumMg": 0
+    }
+  },
+  "172337": {
+    "name": "Oil, mustard",
+    "fdcId": 172337,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/172337/nutrients",
+    "values": {
+      "energyKcal": 884,
+      "proteinG": 0,
+      "fatG": 100,
+      "carbohydrateG": 0,
+      "sugarsG": null,
+      "fibreG": 0,
+      "saturatedFatG": 11.582,
+      "sodiumMg": 0
+    }
+  },
+  "172430": {
+    "name": "Peanuts, all types, raw",
+    "fdcId": 172430,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/172430/nutrients",
+    "values": {
+      "energyKcal": 567,
+      "proteinG": 25.8,
+      "fatG": 49.24,
+      "carbohydrateG": 16.13,
+      "sugarsG": 4.72,
+      "fibreG": 8.5,
+      "saturatedFatG": 6.279,
+      "sodiumMg": 18
+    }
+  },
+  "173756": {
+    "name": "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw",
+    "fdcId": 173756,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/173756/nutrients",
+    "values": {
+      "energyKcal": 378,
+      "proteinG": 20.47,
+      "fatG": 6.04,
+      "carbohydrateG": 62.95,
+      "sugarsG": 10.7,
+      "fibreG": 12.2,
+      "saturatedFatG": 0.603,
+      "sodiumMg": 24
+    }
+  },
+  "173941": {
+    "name": "Apricots, dried, sulfured, uncooked",
+    "fdcId": 173941,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/173941/nutrients",
+    "values": {
+      "energyKcal": 241,
+      "proteinG": 3.39,
+      "fatG": 0.51,
+      "carbohydrateG": 62.64,
+      "sugarsG": 53.44,
+      "fibreG": 7.3,
+      "saturatedFatG": 0.017,
+      "sodiumMg": 10
+    }
+  },
+  "174288": {
+    "name": "Chickpea flour (besan)",
+    "fdcId": 174288,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/174288/nutrients",
+    "values": {
+      "energyKcal": 387,
+      "proteinG": 22.39,
+      "fatG": 6.69,
+      "carbohydrateG": 57.82,
+      "sugarsG": 10.85,
+      "fibreG": 10.8,
+      "saturatedFatG": 0.693,
+      "sodiumMg": 64
+    }
+  },
+  "174665": {
+    "name": "Figs, dried, uncooked",
+    "fdcId": 174665,
+    "source": "USDA SR Legacy, April 2018",
+    "url": "https://fdc.nal.usda.gov/food-details/174665/nutrients",
+    "values": {
+      "energyKcal": 249,
+      "proteinG": 3.3,
+      "fatG": 0.93,
+      "carbohydrateG": 63.87,
+      "sugarsG": 47.92,
+      "fibreG": 9.8,
+      "saturatedFatG": 0.144,
+      "sodiumMg": 10
+    }
+  }
+}

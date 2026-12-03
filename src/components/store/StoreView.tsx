@@ -1,11 +1,10 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { HeroBanner } from './HeroBanner';
 import { CategoryScroll } from './CategoryScroll';
 import { FeaturedProductCarousel } from './FeaturedProductCarousel';
 import { StoreOffersSection } from './StoreOffersSection';
 import { ProductCard } from './ProductCard';
-import { BlinkitProductGridSkeleton, triggerSectionTransition } from '../common/BlinkitLoaders';
 import { TrustSection } from './TrustSection';
 import {
   CoreCategoriesGuideSection,
@@ -15,14 +14,10 @@ import {
   StoreContactSection,
 } from './BrandStorySections';
 import { Footer } from './Footer';
-import { AnimatedCategoryIcon } from './AnimatedCategoryIcons';
-import { CATEGORIES } from '../../data/mockData';
 import { 
   ArrowUpDown, 
   Search, 
-  X, 
-  Sparkles,
-  ArrowRight
+  X
 } from 'lucide-react';
 
 export const StoreView: React.FC = () => {
@@ -39,40 +34,10 @@ export const StoreView: React.FC = () => {
 
   const [sortBy, setSortBy] = useState<'popularity' | 'price-asc' | 'price-desc'>('popularity');
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [isSectionLoading, setIsSectionLoading] = useState(false);
-  const prevNavRef = useRef({ selectedCategory, activeOfferFilter });
-
-  useEffect(() => {
-    const prev = prevNavRef.current;
-    if (prev.selectedCategory === selectedCategory && prev.activeOfferFilter === activeOfferFilter) {
-      return;
-    }
-    prevNavRef.current = { selectedCategory, activeOfferFilter };
-
-    const catName =
-      selectedCategory === 'all'
-        ? 'All Products'
-        : CATEGORIES.find((c) => c.id === selectedCategory)?.name ?? 'Category';
-    triggerSectionTransition(`Loading ${catName}...`);
-
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-    setIsSectionLoading(true);
-    const t = setTimeout(() => setIsSectionLoading(false), 260);
-    return () => clearTimeout(t);
-  }, [selectedCategory, activeOfferFilter]);
-
   // Active Offer Details
   const activeOffer = useMemo(() => {
     return offers.find((o) => o.id === activeOfferFilter) || null;
   }, [offers, activeOfferFilter]);
-
-  // Active Category details
-  const activeCategoryInfo = useMemo(() => {
-    if (selectedCategory === 'all') return null;
-    return CATEGORIES.find((c) => c.id === selectedCategory) || null;
-  }, [selectedCategory]);
 
   // Filter & Sort logic
   const filteredProducts = useMemo(() => {
@@ -194,55 +159,22 @@ export const StoreView: React.FC = () => {
         </div>
       )}
 
-      {/* 3. Dedicated Active Category Spotlight Banner (when filtered) */}
-      {activeCategoryInfo && !searchQuery && (
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-1 pb-3 w-full">
-          <div className="bg-gradient-to-r from-emerald-50 via-brand-yellowPale to-emerald-50 p-3.5 sm:p-5 rounded-3xl border border-brand-green/30 shadow-xs flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 sm:gap-4">
-            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-              <div className="p-1 bg-white rounded-2xl shadow-sm border border-brand-green/20 shrink-0">
-                <AnimatedCategoryIcon categoryId={activeCategoryInfo.id} size={56} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <h3 className="text-base sm:text-xl font-black text-brand-dark truncate">
-                    {activeCategoryInfo.name}
-                  </h3>
-                  <span className="text-[11px] sm:text-xs font-bold text-brand-green bg-brand-greenLight px-2 py-0.5 rounded-full border border-brand-green/20">
-                    {activeCategoryInfo.hindiName}
-                  </span>
-                </div>
-                <p className="text-xs text-brand-muted mt-1 max-w-xl font-medium hidden sm:block">
-                  {activeCategoryInfo.description}
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setSelectedCategory('all')}
-              className="px-3 py-1.5 bg-white hover:bg-gray-50 border border-brand-border rounded-xl text-[11px] sm:text-xs font-bold text-brand-muted hover:text-brand-dark shrink-0 flex items-center gap-1 shadow-xs transition-colors"
-            >
-              <span>View All Categories</span>
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* 4. Products Section Header & Controls */}
-      <div id="products-grid-section" className="max-w-7xl mx-auto px-3 sm:px-6 pt-3 pb-2 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-border pb-3">
+      <div id="products-grid-section" className="max-w-7xl mx-auto px-3 sm:px-6 pt-1 pb-0 w-full">
+        <div className="flex items-center justify-between gap-2 border-b border-brand-border py-2">
           <div>
-            <h2 className="text-base sm:text-xl font-black text-brand-dark tracking-tight flex items-center gap-2">
-              <span>
+            <h2 className="text-[13px] sm:text-lg font-bold text-brand-dark tracking-tight flex items-center gap-1.5">
+
+              <span className="line-clamp-1">
                 {searchQuery 
                   ? `Search Results for "${searchQuery}"` 
                   : activeOffer
                   ? `Bumper Deal: ${activeOffer.title}`
                   : selectedCategory === 'all' 
                   ? 'Everyday Pantry & Kitchen Staples' 
-                  : `${activeCategoryInfo?.name || selectedCategory.toUpperCase()} Selection`}
+                  : 'Products'}
               </span>
-              <span className="text-xs font-bold text-brand-muted bg-brand-bg px-2 py-0.5 rounded-full border border-brand-border">
+              <span className="text-[10px] shrink-0 font-medium text-brand-muted">
                 {filteredProducts.length} items
               </span>
             </h2>
@@ -258,16 +190,16 @@ export const StoreView: React.FC = () => {
           </div>
 
           {/* Sort & Filter Controls */}
-          <div className="flex items-center gap-2 self-end sm:self-auto">
+          <div className="flex items-center gap-1.5 shrink-0">
             {/* In-Stock Toggle */}
-            <label className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-brand-border rounded-xl text-xs font-bold text-brand-dark cursor-pointer select-none hover:border-brand-green">
+            <label className="flex items-center gap-1 px-2 py-2 bg-white border border-brand-border rounded-lg text-[10px] sm:text-xs font-semibold text-brand-dark cursor-pointer select-none hover:border-brand-green">
               <input
                 type="checkbox"
                 checked={inStockOnly}
                 onChange={(e) => setInStockOnly(e.target.checked)}
                 className="accent-brand-green w-3.5 h-3.5 rounded"
               />
-              <span>In Stock Only</span>
+              <span>In stock</span>
             </label>
 
             {/* Sort Dropdown */}
@@ -275,7 +207,8 @@ export const StoreView: React.FC = () => {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="px-3 py-1.5 bg-white border border-brand-border rounded-xl text-xs font-bold text-brand-dark outline-none focus:border-brand-green cursor-pointer pr-7 appearance-none"
+                aria-label="Sort products"
+                className="max-w-[115px] sm:max-w-none pl-2 py-2 bg-white border border-brand-border rounded-lg text-[10px] sm:text-xs font-semibold text-brand-dark outline-none focus:border-brand-green cursor-pointer pr-6 appearance-none"
               >
                 <option value="popularity">Popularity</option>
                 <option value="price-asc">Price: Low to High</option>
@@ -288,10 +221,8 @@ export const StoreView: React.FC = () => {
       </div>
 
       {/* 5. Products Grid */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 w-full flex-1">
-        {isSectionLoading ? (
-          <BlinkitProductGridSkeleton count={6} />
-        ) : filteredProducts.length === 0 ? (
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-2 pb-4 w-full flex-1">
+        {filteredProducts.length === 0 ? (
           <div className="py-16 text-center space-y-3 bg-white rounded-3xl border border-brand-border p-6 max-w-md mx-auto my-6 shadow-xs">
             <div className="w-16 h-16 mx-auto rounded-full bg-brand-yellowPale flex items-center justify-center text-brand-dark">
               <Search className="w-8 h-8 text-brand-muted" />
@@ -314,7 +245,7 @@ export const StoreView: React.FC = () => {
         ) : (
           <div
             key={`${selectedCategory}-${activeOfferFilter ?? 'none'}`}
-            className="grid grid-cols-2 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-4 blinkit-card-reveal"
+            className="grid grid-cols-2 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-4 gks-content-reveal"
           >
             {filteredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
@@ -363,7 +294,7 @@ export const StoreView: React.FC = () => {
       {/* 11. About Us & Leadership */}
       <AboutFounderSection />
 
-      {/* 12. Civil Lines Prayagraj Store & WhatsApp Enquiry */}
+      {/* 12. Civil Lines Prayagraj Store Contact */}
       <StoreContactSection />
 
       {/* 13. Comprehensive Footer */}

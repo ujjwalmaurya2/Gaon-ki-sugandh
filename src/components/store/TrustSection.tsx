@@ -1,64 +1,43 @@
-import React from 'react';
-import { Droplets, Sparkles, Sprout, HeartHandshake, ShieldCheck, Truck } from 'lucide-react';
+import { useId, useState } from 'react';
+import { PackageCheck, ShieldCheck, MapPin, ReceiptText, ChevronDown } from 'lucide-react';
 
-export const TrustSection: React.FC = () => {
-  const pillars = [
-    {
-      icon: <Droplets className="w-6 h-6 text-brand-green" />,
-      title: 'Live Stock Levels',
-      desc: 'You only see what is actually available. Items are held for you while you pay, so they never run out mid-checkout.',
-    },
-    {
-      icon: <Sprout className="w-6 h-6 text-brand-green" />,
-      title: 'Secure Payments',
-      desc: 'UPI, cards and net banking through Razorpay. Your order is confirmed only after the payment is verified.',
-    },
-    {
-      icon: <Sparkles className="w-6 h-6 text-brand-green" />,
-      title: 'Track Every Order',
-      desc: 'Follow your order from confirmation to doorstep, and see your full order history any time.',
-    },
-    {
-      icon: <HeartHandshake className="w-6 h-6 text-brand-green" />,
-      title: 'Fair, Clear Pricing',
-      desc: 'MRP and selling price shown on every pack, with delivery charges shown before you pay.',
-    },
-  ];
+const PILLARS = [
+  { Icon: PackageCheck, title: 'Live stock', desc: 'You only see what is actually available. Items are reserved for you while you pay.' },
+  { Icon: ShieldCheck, title: 'Secure payments', desc: 'UPI, cards and net banking through Razorpay. Orders are confirmed after payment verification.' },
+  { Icon: MapPin, title: 'Order tracking', desc: 'Follow your order from confirmation to doorstep, with order history in your account.' },
+  { Icon: ReceiptText, title: 'Clear pricing', desc: 'Your payable price and delivery charges are shown before you pay. Offers use the catalogue MRP.' },
+];
 
+export function TrustSection() {
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const id = useId();
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-10">
-      <div className="bg-brand-greenLight/60 rounded-3xl border border-brand-green/20 p-6 sm:p-10">
-        <div className="text-center max-w-xl mx-auto mb-8">
-          <span className="text-xs font-black uppercase tracking-wider text-brand-green bg-white px-3 py-1 rounded-full border border-brand-green/30 inline-block shadow-xs">
-            Milawat Ke Khilaf Jang • Jaivik Apnao, Jeevan Bachao
-          </span>
-          <h2 className="text-xl sm:text-2xl font-black text-brand-dark mt-2 tracking-tight">
-            Why Families Trust Gaon Ki Sugandh
-          </h2>
-          <p className="text-xs sm:text-sm text-brand-muted mt-1 font-medium">
-            Bringing traditional Indian pantry provisions from Civil Lines, Prayagraj with transparent pricing and dependable ordering.
-          </p>
+    <section className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-8" aria-label="Why shop with Gaon Ki Sugandh">
+      <div className="rounded-2xl sm:rounded-3xl border border-brand-green/15 bg-brand-greenLight/50 p-3.5 sm:p-7">
+        <div className="mb-3 sm:mb-6 sm:text-center">
+          <h2 className="text-base sm:text-2xl font-extrabold tracking-tight text-brand-dark">Good food. A store you can trust.</h2>
+          <p className="text-[10px] sm:text-xs text-brand-muted mt-1">From Civil Lines, Prayagraj to your kitchen.</p>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {pillars.map((pillar, index) => (
-            <div 
-              key={index}
-              className="bg-white p-5 rounded-2xl border border-brand-border shadow-xs hover:border-brand-green transition-all"
-            >
-              <div className="w-12 h-12 rounded-xl bg-brand-greenLight flex items-center justify-center mb-3">
-                {pillar.icon}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 items-start">
+          {PILLARS.map(({ Icon, title, desc }, index) => (
+            <div key={title} className="rounded-xl sm:rounded-2xl border border-brand-green/10 bg-white overflow-hidden sm:p-4">
+              <button type="button" onClick={() => setExpanded((value) => value === index ? null : index)}
+                aria-expanded={expanded === index} aria-controls={id + '-' + index}
+                className="sm:hidden flex items-center w-full gap-2 p-2.5 min-h-[60px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-green">
+                <span className="rounded-lg bg-brand-greenLight p-1.5 shrink-0"><Icon size={17} className="text-brand-green" aria-hidden="true" /></span>
+                <span className="text-[11px] font-bold text-brand-dark leading-4 flex-1">{title}</span>
+                <ChevronDown size={12} aria-hidden="true" className={'text-brand-green shrink-0 transition-transform motion-reduce:transition-none ' + (expanded === index ? 'rotate-180' : '')} />
+              </button>
+              <div className="hidden sm:block">
+                <Icon className="w-6 h-6 text-brand-green mb-3" aria-hidden="true" />
+                <h3 className="text-sm font-bold text-brand-dark">{title}</h3>
               </div>
-              <h3 className="text-sm font-bold text-brand-dark leading-snug">
-                {pillar.title}
-              </h3>
-              <p className="text-xs text-brand-muted mt-1.5 leading-relaxed font-normal">
-                {pillar.desc}
-              </p>
+              <p id={id + '-' + index} className={'px-3 pb-3 sm:p-0 sm:mt-2 text-[11px] sm:text-xs text-brand-muted leading-relaxed ' + (expanded === index ? 'block animate-fade-in motion-reduce:animate-none' : 'hidden sm:block')}>{desc}</p>
             </div>
           ))}
         </div>
+        <p className="sm:hidden text-[9px] text-brand-muted mt-2 text-right">Tap a benefit to know more</p>
       </div>
-    </div>
+    </section>
   );
-};
+}

@@ -1616,7 +1616,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 26,
-    "image": "/products/placeholder.svg",
+    "image": "/products/til-oil.webp",
+    "imagePath": "/products/til-oil.webp",
     "variants": [
       {
         "id": "dac262ea-ba65-4b8e-88bb-f199b92c89fb",
@@ -1670,7 +1671,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 27,
-    "image": "/products/placeholder.svg",
+    "image": "/products/alsi-oil.webp",
+    "imagePath": "/products/alsi-oil.webp",
     "variants": [
       {
         "id": "aa852a73-a43a-41a0-8537-9e1085943697",
@@ -1724,7 +1726,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 28,
-    "image": "/products/placeholder.svg",
+    "image": "/products/groundnut-oil.webp",
+    "imagePath": "/products/groundnut-oil.webp",
     "variants": [
       {
         "id": "858a8d9d-ec2f-498d-87e6-b55ddd329425",
@@ -1790,7 +1793,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 29,
-    "image": "/products/placeholder.svg",
+    "image": "/products/yellow-mustard-oil.webp",
+    "imagePath": "/products/yellow-mustard-oil.webp",
     "variants": [
       {
         "id": "53637212-91fa-4766-8983-318800aa8dc3",
@@ -1856,7 +1860,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 30,
-    "image": "/products/placeholder.svg",
+    "image": "/products/kali-mustard-oil.webp",
+    "imagePath": "/products/kali-mustard-oil.webp",
     "variants": [
       {
         "id": "df88e4b8-a723-46a3-8bfe-db449db92512",
@@ -2557,7 +2562,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 43,
-    "image": "/products/placeholder.svg",
+    "image": "/products/hathras-hing-5g.webp",
+    "imagePath": "/products/hathras-hing-5g.webp",
     "variants": [
       {
         "id": "a23904fb-aa33-45e6-8f66-c1ca8a2847cb",
@@ -2600,7 +2606,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 44,
-    "image": "/products/placeholder.svg",
+    "image": "/products/hingvati.webp",
+    "imagePath": "/products/hingvati.webp",
     "variants": [
       {
         "id": "d4948dc6-5659-41d8-8876-103c372fc793",

@@ -29,6 +29,11 @@ export const supabase: SupabaseClient | null = isBackendConfigured
   ? createClient(url!, anonKey!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   : null;
 
+// Separate anonymous client: offline snapshots must never contain staff-only rows.
+export const publicSupabase: SupabaseClient | null = isBackendConfigured
+  ? createClient(url!, anonKey!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'gks-public-reader' } })
+  : null;
+
 export function requireSupabase(): SupabaseClient {
   if (!supabase) throw new Error('Backend not configured: ' + configProblems.join(' '));
   return supabase;

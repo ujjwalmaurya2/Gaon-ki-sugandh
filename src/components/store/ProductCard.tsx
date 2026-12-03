@@ -3,6 +3,7 @@ import { Product } from '../../types';
 import { useStore } from '../../context/StoreContext';
 import { Plus, Minus, Clock, ChevronDown } from 'lucide-react';
 import { ProductImageFrame } from './ProductImageFrame';
+import { ProductPrice } from './ProductPrice';
 
 interface ProductCardProps {
   product: Product;
@@ -108,16 +109,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           </div>
 
           {/* Variant Selector */}
-          <div className="mt-1.5">
+          <div className="mt-2">
             {product.variants.length > 1 ? (
               <div 
                 onClick={(e) => e.stopPropagation()} 
-                className="relative"
+                className="relative rounded-xl border border-brand-green/25 bg-brand-greenLight/65 px-2.5 pt-1.5 pb-1"
               >
+                <span className="block text-[9px] font-bold text-brand-greenDark mb-0.5">Choose pack size</span>
                 <select
+                  aria-label={'Pack size for ' + product.name}
                   value={currentVariant.id}
                   onChange={(e) => setSelectedVariantId(e.target.value)}
-                  className="w-full bg-brand-bg border border-brand-border rounded-lg text-[11px] font-semibold text-brand-dark py-1 px-2 appearance-none outline-none focus:border-brand-green cursor-pointer pr-6"
+                  className="w-full bg-transparent border-0 rounded-md text-[11px] font-bold text-brand-greenDark py-1 appearance-none outline-none focus-visible:ring-2 focus-visible:ring-brand-green cursor-pointer pr-5"
                 >
                   {product.variants.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -125,7 +128,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-3 h-3 text-brand-muted absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-brand-green absolute right-2.5 bottom-2.5 pointer-events-none" />
               </div>
             ) : (
               <span className="inline-block text-[11px] font-semibold text-brand-muted bg-brand-bg px-2 py-0.5 rounded border border-brand-border">
@@ -136,19 +139,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </div>
 
         {/* Bottom Price and Add Button */}
-        <div className="mt-3 flex items-center justify-between pt-1 border-t border-brand-border/60">
-          <div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-xs sm:text-sm font-black text-brand-dark">
-                ₹{currentVariant.sellingPrice}
-              </span>
-              {currentVariant.mrp > currentVariant.sellingPrice && (
-                <span className="text-[10px] line-through text-brand-lightMuted">
-                  ₹{currentVariant.mrp}
-                </span>
-              )}
-            </div>
-          </div>
+        <div className="mt-2.5 flex items-center justify-between gap-1.5 pt-2 border-t border-brand-border/60">
+          <ProductPrice product={product} variant={currentVariant} />
 
           {/* Blinkit Style ADD Button / Counter */}
           <div>

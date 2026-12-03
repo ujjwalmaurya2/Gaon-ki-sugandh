@@ -8,14 +8,14 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  Clock,
-  Loader2
+  Clock
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { SignInPanel } from '../common/SignInModal';
 import { quoteOrder, toRupees, newKey, type Quote } from '../../services/store';
 import { startCheckout, payWithRazorpay, verifyPayment } from '../../services/orders';
 import { supabase } from '../../lib/supabase';
+import { ProductLoadingAnimation } from '../common/ProductLoadingAnimation';
 
 const STEPS = 3;
 const rupee = (paise: number) => `₹${toRupees(paise).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -148,6 +148,7 @@ export const CheckoutModal: React.FC = () => {
   };
 
   const handlePay = async () => {
+    if (!navigator.onLine) { showToast('Reconnect to confirm current prices and complete your order. Your cart is saved.', 'warning'); return; }
     if (!quote) return;
     const key = idempotencyKey ?? newKey();
     if (!idempotencyKey) setAttempt({ fp: fingerprint, key });
@@ -439,8 +440,8 @@ export const CheckoutModal: React.FC = () => {
               </div>
 
               {isQuoting && (
-                <div className="p-3 text-xs text-brand-muted flex items-center gap-2" role="status">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Calculating your bill on our server…
+                <div className="p-3 text-xs text-brand-muted">
+                  <ProductLoadingAnimation variant="inline" label="Calculating your bill on our server…" />
                 </div>
               )}
               {quoteError && (
@@ -483,7 +484,7 @@ export const CheckoutModal: React.FC = () => {
                 <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700" />
                 <span>Pay securely with UPI, cards, net banking or wallets via Razorpay. Your order is confirmed only after the payment is verified.</span>
               </div>
-              {payMessage && <p role="status" className="text-xs font-semibold text-brand-dark">{payMessage}</p>}
+              {payMessage && !isPaying && <p role="status" className="text-xs font-semibold text-brand-dark">{payMessage}</p>}
             </div>
           )}
         </div>
@@ -516,8 +517,7 @@ export const CheckoutModal: React.FC = () => {
             >
               {isPaying ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Processing…</span>
+                  <ProductLoadingAnimation variant="inline" label={payMessage || 'Processing securely…'} />
                 </>
               ) : (
                 <>

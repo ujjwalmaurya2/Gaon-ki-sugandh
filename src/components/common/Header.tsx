@@ -1,19 +1,16 @@
 import React from 'react';
 import { useStore } from '../../context/StoreContext';
 import {
-  Search,
   MapPin,
   ShoppingBag,
   ChevronDown,
   Clock,
-  X,
   PackageCheck,
   Phone,
-  MessageCircle,
-} from 'lucide-react';
+  } from 'lucide-react';
+import { ProductSearchInput } from './ProductSearchInput';
 import { MobileCategoryScroll } from '../store/CategoryScroll';
-import { triggerSectionTransition } from './BlinkitLoaders';
-import { BRAND_CONTACT, BRAND_SLOGANS, getWhatsAppUrl } from '../../data/brandInfo';
+import { BRAND_CONTACT, BRAND_SLOGANS } from '../../data/brandInfo';
 
 export const Header: React.FC = () => {
   const { 
@@ -120,24 +117,7 @@ export const Header: React.FC = () => {
 
         {/* Center: Search Bar (Desktop) */}
         <div className="hidden md:flex flex-1 max-w-lg mx-4">
-          <div className="relative w-full">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-muted" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder='Search "mamra badaam", "arhar daal", "basmati", "mustard oil", "hing"...'
-              className="w-full pl-10 pr-9 py-2.5 bg-brand-bg hover:bg-white focus:bg-white border border-transparent focus:border-brand-green rounded-xl text-sm font-medium text-brand-dark placeholder:text-brand-lightMuted outline-none transition-all shadow-inner"
-            />
-            {searchQuery && (
-              <button 
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted hover:text-brand-dark"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+          <ProductSearchInput value={searchQuery} onChange={setSearchQuery} />
         </div>
 
         {/* Right Actions */}
@@ -147,7 +127,6 @@ export const Header: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  triggerSectionTransition('Opening Oils & Gud Guide...');
                   document.getElementById('oils-guide')?.scrollIntoView({ behavior: 'smooth' });
                 }}
                 className="px-2.5 py-1.5 text-xs font-bold text-brand-muted hover:text-brand-green hover:bg-brand-bg rounded-lg transition-colors"
@@ -157,7 +136,6 @@ export const Header: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  triggerSectionTransition('Opening About Gaon Ki Sugandh...');
                   document.getElementById('about-us')?.scrollIntoView({ behavior: 'smooth' });
                 }}
                 className="px-2.5 py-1.5 text-xs font-bold text-brand-muted hover:text-brand-green hover:bg-brand-bg rounded-lg transition-colors"
@@ -167,7 +145,6 @@ export const Header: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  triggerSectionTransition('Opening Civil Lines Store...');
                   document.getElementById('contact-section')?.scrollIntoView({ behavior: 'smooth' });
                 }}
                 className="px-2.5 py-1.5 text-xs font-bold text-brand-muted hover:text-brand-green hover:bg-brand-bg rounded-lg transition-colors"
@@ -177,18 +154,7 @@ export const Header: React.FC = () => {
             </nav>
           )}
 
-          {/* Direct WhatsApp & Phone CTA */}
-          <a
-            href={getWhatsAppUrl('Hello Gaon Ki Sugandh, I would like to place an order on WhatsApp.')}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-brand-green/30 bg-brand-greenLight/60 hover:bg-brand-greenLight text-brand-greenDark text-xs font-extrabold transition-colors"
-            title={`Order on WhatsApp (${BRAND_CONTACT.phoneDisplay})`}
-            aria-label={`Order on WhatsApp ${BRAND_CONTACT.phoneDisplay}`}
-          >
-            <MessageCircle className="w-4 h-4 text-brand-green" />
-            <span className="hidden lg:inline">WhatsApp</span>
-          </a>
+          {/* Store phone contact */}
 
           <a
             href={BRAND_CONTACT.phoneHref}
@@ -246,24 +212,7 @@ export const Header: React.FC = () => {
 
       {/* Mobile Search Row (Always visible beneath header on small screens) */}
       <div className="md:hidden px-3 pb-1.5 pt-0.5">
-        <div className="relative w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-muted" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder='Search "mustard oil", "atta", "dal", "hing"...'
-            className="w-full pl-9 pr-8 py-2 bg-brand-bg focus:bg-white border border-brand-border focus:border-brand-green rounded-xl text-xs sm:text-sm font-medium text-brand-dark placeholder:text-brand-lightMuted outline-none transition-all shadow-xs"
-          />
-          {searchQuery && (
-            <button 
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-brand-muted hover:text-brand-dark p-0.5"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        <ProductSearchInput value={searchQuery} onChange={setSearchQuery} compact />
       </div>
 
       {/* Mobile Sticky Category Navigation Strip (Sticky with Header on Mobile) */}

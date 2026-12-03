@@ -17,7 +17,8 @@ import {
   serializeNavToQuery,
   NavigationParams
 } from '../utils/navigation';
-import { supabase } from '../lib/supabase';
+import { supabase, publicSupabase } from '../lib/supabase';
+import { readCatalogue, savePublicCatalogue, setCatalogueStale, staleCatalogue } from '../pwa/catalogueCache';
 import {
   PREVIEW_PRODUCTS,
   PREVIEW_SETTINGS,
@@ -42,6 +43,7 @@ interface StoreContextType {
   products: Product[];
   adminProducts: Product[];
   catalogueStatus: 'loading' | 'ready' | 'error';
+  isCatalogueRefreshing: boolean;
   catalogueError: string | null;
   refreshCatalogue: () => Promise<void>;
   addProduct: (product: Omit<Product, 'id'>) => Promise<boolean>;
@@ -174,6 +176,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
   const [catalogueStatus, setCatalogueStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [catalogueError, setCatalogueError] = useState<string | null>(null);
+  const [isCatalogueRefreshing, setIsCatalogueRefreshing] = useState(false);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -298,6 +301,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Popstate event handler for Android Back button, gestures, and browser back/forward
   useEffect(() => {
+    // We restore the saved listing position; native restoration must not race it.
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
     const onPopState = (e: PopStateEvent) => {
       isPopNavRef.current = true;
       const params = parseNavFromQuery(window.location.search);
@@ -344,6 +350,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     window.addEventListener('popstate', onPopState);
     return () => {
       window.removeEventListener('popstate', onPopState);
+      window.history.scrollRestoration = previousRestoration;
     };
   }, []);
 
@@ -381,6 +388,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     if (product) {
+      // Save the LIST entry before pushing the modal entry. Saving only on the
+      // modal leaves Back pointing at the category's original (often zero) scroll.
+      window.history.replaceState(
+        { ...window.history.state, ...getCurrentParams(), scrollY: window.scrollY },
+        '',
+        window.location.href
+      );
       setSelectedProductForDetailState(product);
       const nextParams: NavigationParams = {
         ...getCurrentParams(),
@@ -751,19 +765,35 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Persist only the cart draft and delivery location; wipe old demo data (contained customer PII).
   useEffect(() => {
-    LEGACY_DEMO_KEYS.forEach((k) => localStorage.removeItem(k));
+    try { LEGACY_DEMO_KEYS.forEach((k) => localStorage.removeItem(k)); } catch { /* Storage may be disabled. */ }
   }, []);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
+    try { localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart)); } catch { /* Keep the in-memory cart usable when storage is full. */ }
   }, [cart]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.LOCATION, JSON.stringify(deliveryLocation));
+    try { localStorage.setItem(STORAGE_KEYS.LOCATION, JSON.stringify(deliveryLocation)); } catch { /* Optional preference. */ }
   }, [deliveryLocation]);
 
   // ---------------------------------------------------------------------------
   // Loading from Supabase
   // ---------------------------------------------------------------------------
   const refreshCatalogue = useCallback(async () => {
+    setCatalogueError(null);
+    // Repeat visits show the public snapshot immediately while fresh data loads.
+    if (supabase && productsRef.current.length === 0) {
+      const saved = readCatalogue();
+      if (saved) { setAdminProducts(saved.products); setCatalogueStatus('ready'); setCatalogueStale(true); }
+    }
+    if (!navigator.onLine) {
+      const saved = readCatalogue();
+      if (saved) {
+        setAdminProducts(saved.products);
+        setCatalogueStatus('ready');
+        setCatalogueStale(true);
+        return;
+      }
+    }
+    if (productsRef.current.length === 0 && !readCatalogue()) setCatalogueStatus('loading');
     if (!supabase) {
       setAdminProducts(PREVIEW_PRODUCTS);
       setSettings(PREVIEW_SETTINGS);
@@ -771,23 +801,37 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setCoupons(PREVIEW_COUPONS);
       setCatalogueStatus('ready');
       setCatalogueError(null);
+      setCatalogueStale(false);
       return;
     }
+    setIsCatalogueRefreshing(true);
     try {
       const [prods, sett, offs, coups] = await Promise.all([
         store.fetchProducts(), store.fetchSettings(), store.fetchOffers(), store.fetchCoupons(),
       ]);
+      setCatalogueStale(false);
       setAdminProducts(prods);
       setSettings(sett);
       setOffers(offs);
       setCoupons(coups);
       setCatalogueStatus('ready');
       setCatalogueError(null);
+      if (publicSupabase) void store.fetchProducts(publicSupabase).then(savePublicCatalogue).catch(() => {});
     } catch (e) {
-      setCatalogueStatus('error');
+      const saved = readCatalogue();
+      if (saved) { setAdminProducts(saved.products); setCatalogueStatus('ready'); setCatalogueStale(true); }
+      else setCatalogueStatus('error');
       setCatalogueError(errMsg(e));
+    } finally {
+      setIsCatalogueRefreshing(false);
     }
   }, []);
+
+  useEffect(() => {
+    const reconnect = () => { void refreshCatalogue(); };
+    window.addEventListener('online', reconnect);
+    return () => window.removeEventListener('online', reconnect);
+  }, [refreshCatalogue]);
 
   const refreshOrders = useCallback(async () => {
     if (!supabase || !userId) {
@@ -844,7 +888,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Re-validate the saved cart against the live catalogue: drop removed items, update prices & stock caps.
   useEffect(() => {
-    if (catalogueStatus !== 'ready') return;
+    if (catalogueStatus !== 'ready' || staleCatalogue || !navigator.onLine) return;
     let changed = false;
     setCart((prev) => {
       const next = prev.flatMap((item) => {
@@ -1119,7 +1163,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <StoreContext.Provider
       value={{
-        products, adminProducts, catalogueStatus, catalogueError, refreshCatalogue,
+        products, adminProducts, catalogueStatus, catalogueError, refreshCatalogue, isCatalogueRefreshing,
         addProduct, updateProduct, deleteProduct, renameProduct, getProductById,
         cart, addToCart, removeFromCart, updateCartQuantity, clearCart,
         cartCount, cartTotal, cartMrpTotal, cartSavings, isCartOpen, setIsCartOpen,

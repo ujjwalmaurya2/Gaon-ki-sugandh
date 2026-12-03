@@ -1,0 +1,21 @@
+.gks-opening{position:fixed;inset:0;z-index:150;background:#123d29;color:#fbf5e7;display:grid;place-items:center;padding:clamp(20px,5vw,70px);pointer-events:none;animation:gks-welcome-out .4s ease-in 1.65s forwards}
+.gks-opening__skip{pointer-events:auto;position:absolute;right:24px;top:max(18px,env(safe-area-inset-top));font-size:12px;padding:10px 16px;border:1px solid #ffffff40;border-radius:30px;color:#fff}
+.gks-opening__skip:hover{background:#ffffff15}
+.gks-opening__composition{width:min(790px,100%)}
+.gks-opening__masthead{display:flex;justify-content:space-between;gap:12px;font-size:8px;letter-spacing:.2em;border-bottom:1px solid #ffffff30;padding-bottom:16px;color:#c4ceb8}
+.gks-opening__brand{display:flex;gap:22px;align-items:center;justify-content:center;margin:28px 0;animation:gks-brand-arrive .55s cubic-bezier(.2,.8,.2,1) both}
+.gks-opening__brand img{width:70px;height:80px;object-fit:contain;background:#fffcef;border-radius:12px;padding:6px}
+.gks-opening__brand span{font-size:9px;letter-spacing:.24em;color:#e9c976}
+.gks-opening h1{font-size:clamp(28px,5vw,53px);letter-spacing:-.05em;line-height:1.2;font-weight:750;margin-top:8px}
+.gks-opening h1 em{font-family:Georgia,serif;font-weight:400;color:#efcd85}
+.gks-opening__shelf{display:grid;grid-template-columns:1fr 1fr 1fr;gap:15px}
+.gks-opening figure{margin:0;overflow:hidden;animation:gks-product-arrive .65s cubic-bezier(.2,.8,.2,1) .13s both}
+.gks-opening figure:nth-child(2){animation-delay:.24s}.gks-opening figure:nth-child(3){animation-delay:.35s}
+.gks-opening figure img{width:100%;aspect-ratio:1.13;object-fit:cover;border-radius:80px 80px 5px 5px}
+.gks-opening figcaption{font-family:Georgia,serif;font-style:italic;text-align:center;font-size:clamp(10px,1.5vw,15px);margin-top:10px;color:#eadfc6}
+.gks-opening__signature{display:flex;justify-content:space-between;gap:14px;margin-top:24px;padding-top:16px;border-top:1px solid #ffffff30;font-size:11px;color:#e1d8bc}
+@keyframes gks-brand-arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes gks-product-arrive{from{opacity:0;transform:translateY(22px);clip-path:inset(8% 0 0)}to{opacity:1;transform:translateY(0);clip-path:inset(0)}}
+@keyframes gks-welcome-out{to{opacity:0;visibility:hidden;transform:translateY(-12px)}}
+@media(max-width:480px){.gks-opening__brand{gap:12px;margin:26px 0}.gks-opening__brand img{width:54px;height:65px}.gks-opening__masthead{font-size:6px}.gks-opening__shelf{gap:8px}.gks-opening figure img{aspect-ratio:.7}.gks-opening__signature{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.gks-opening{display:none}.gks-opening *{animation:none!important}}

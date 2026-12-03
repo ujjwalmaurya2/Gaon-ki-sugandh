@@ -1,6 +1,5 @@
 import React from 'react';
 import { useStore } from '../../context/StoreContext';
-import { triggerSectionTransition } from './BlinkitLoaders';
 import { Home, Grid, Search, Clock, ShieldCheck } from 'lucide-react';
 
 export const BottomNav: React.FC = () => {
@@ -23,7 +22,6 @@ export const BottomNav: React.FC = () => {
       {/* Home */}
       <button
         onClick={() => {
-          triggerSectionTransition('Opening Home...');
           setActiveView('store');
           setSelectedCategory('all');
           setSearchQuery('');
@@ -40,7 +38,6 @@ export const BottomNav: React.FC = () => {
       {/* Categories */}
       <button
         onClick={() => {
-          triggerSectionTransition('Opening Categories...');
           setActiveView('store');
           // Scroll to category strip
           const mobileEl = document.getElementById('mobile-category-scroll-section');

@@ -3,6 +3,7 @@ import { X, Mail, KeyRound, AlertCircle } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { sendEmailCode, verifyEmailCode, signInWithGoogle } from '../../services/account';
 import { supabase } from '../../lib/supabase';
+import { ProductLoadingAnimation } from './ProductLoadingAnimation';
 
 // Multi-provider sign-in for customers, staff and the owner (Google OAuth + Email OTP).
 export const SignInPanel: React.FC<{ onDone?: () => void; heading?: string }> = ({ onDone, heading }) => {
@@ -139,7 +140,7 @@ export const SignInPanel: React.FC<{ onDone?: () => void; heading?: string }> = 
               disabled={busy}
               className="w-full py-2.5 bg-brand-green hover:bg-brand-greenDark text-white text-xs font-black rounded-xl disabled:opacity-50 transition-colors shadow-blinkit"
             >
-              {busy ? 'Sending…' : 'Send sign-in code'}
+              {busy ? 'Please wait…' : 'Send sign-in code'}
             </button>
           </form>
         </div>
@@ -168,7 +169,7 @@ export const SignInPanel: React.FC<{ onDone?: () => void; heading?: string }> = 
             disabled={busy || code.length < 6}
             className="w-full py-2.5 bg-brand-green hover:bg-brand-greenDark text-white text-xs font-black rounded-xl disabled:opacity-50 transition-colors shadow-blinkit"
           >
-            {busy ? 'Checking…' : 'Verify & sign in'}
+            {busy ? 'Please wait…' : 'Verify & sign in'}
           </button>
           <button
             type="button"
@@ -179,6 +180,7 @@ export const SignInPanel: React.FC<{ onDone?: () => void; heading?: string }> = 
           </button>
         </form>
       )}
+      {busy && <div className="text-xs text-brand-muted"><ProductLoadingAnimation variant="inline" label="Connecting securely…" /></div>}
       {error && <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>}
     </div>
   );

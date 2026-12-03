@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { CATEGORIES } from '../../data/mockData';
 import { ProductImageFrame } from './ProductImageFrame';
+import { ProductPrice } from './ProductPrice';
+import { ProductNutritionTable } from './ProductNutritionTable';
 import {
   X,
   Clock,
@@ -9,9 +11,7 @@ import {
   Plus,
   Minus,
   ShoppingBag,
-  MessageCircle,
-} from 'lucide-react';
-import { getWhatsAppUrl } from '../../data/brandInfo';
+  } from 'lucide-react';
 
 export const ProductDetailModal: React.FC = () => {
   const {
@@ -182,15 +182,7 @@ export const ProductDetailModal: React.FC = () => {
               {/* Bottom Price & Add Action */}
               <div className="pt-3 border-t border-brand-border space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-brand-muted block">Selling Price</span>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-xl font-black text-brand-dark">₹{currentVariant.sellingPrice}</span>
-                      {currentVariant.mrp > currentVariant.sellingPrice && (
-                        <span className="text-xs line-through text-brand-lightMuted">₹{currentVariant.mrp}</span>
-                      )}
-                    </div>
-                  </div>
+                  <ProductPrice product={product} variant={currentVariant} />
 
                   {isOutOfStock ? (
                     <button
@@ -228,20 +220,11 @@ export const ProductDetailModal: React.FC = () => {
                   )}
                 </div>
 
-                <a
-                  href={getWhatsAppUrl(
-                    `Hello Gaon Ki Sugandh, I would like to order / enquire about: ${product.name} (${currentVariant.name} — ₹${currentVariant.sellingPrice}).`
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2 px-3 rounded-xl border border-brand-green/30 bg-brand-greenLight/55 hover:bg-brand-greenLight text-brand-greenDark text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 text-brand-green shrink-0" />
-                  <span>Order or Enquire on WhatsApp</span>
-                </a>
               </div>
             </div>
           </div>
+
+          <ProductNutritionTable product={product} variant={currentVariant} />
 
           {/* Five-Part Product Description */}
           <div className="pt-5 border-t border-brand-border space-y-4 text-xs sm:text-[13px] text-brand-dark">

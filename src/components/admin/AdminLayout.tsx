@@ -11,6 +11,7 @@ import { PosTab } from './PosTab';
 import { OffersTab } from './OffersTab';
 import { ReportsTab } from './ReportsTab';
 import { TeamTab } from './TeamTab';
+import { PushNotificationsTab } from './PushNotificationsTab';
 import { SignInPanel } from '../common/SignInModal';
 import { 
   LayoutDashboard, 
@@ -83,6 +84,7 @@ export const AdminLayout: React.FC = () => {
     { id: 'whatsapp', label: 'WhatsApp Share', icon: <MessageSquare className="w-4 h-4" />, staff: true },
     { id: 'reports', label: 'Sales Reports', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'team', label: 'Team & Audit', icon: <Users className="w-4 h-4" /> },
+    { id: 'push', label: 'Push Notifications', icon: <MessageSquare className="w-4 h-4" /> },
     { id: 'settings', label: 'Store Settings', icon: <Settings className="w-4 h-4" /> },
   ].filter((item) => isOwner || item.staff);  // UI convenience only; the database enforces every permission
 
@@ -277,6 +279,7 @@ export const AdminLayout: React.FC = () => {
           {activeTab === 'settings' && isOwner && <SettingsTab />}
           {activeTab === 'reports' && isOwner && <ReportsTab />}
           {activeTab === 'team' && isOwner && <TeamTab />}
+          {activeTab === 'push' && isOwner && <PushNotificationsTab />}
         </main>
       </div>
     </div>

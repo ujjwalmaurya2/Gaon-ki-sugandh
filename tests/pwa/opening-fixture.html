@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Opening animation visual test</title><body style="margin:0"><button id="replay" style="margin:30px;padding:16px">Replay introduction</button><div id="test-root"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {StoreOpening} from '/src/components/common/StoreOpening.tsx';
+import '/src/index.css';
+const root=createRoot(document.getElementById('test-root'));let key=0;
+document.getElementById('replay').onclick=()=>{sessionStorage.removeItem('gks-welcome-v1');root.render(React.createElement(StoreOpening,{key:++key}));};
+</script></body></html>

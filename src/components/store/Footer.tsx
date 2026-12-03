@@ -1,12 +1,10 @@
 import React from 'react';
 import { useStore } from '../../context/StoreContext';
 import { CATEGORIES } from '../../data/mockData';
-import { BRAND_CONTACT, BRAND_SLOGANS, getWhatsAppUrl } from '../../data/brandInfo';
-import { triggerSectionTransition } from '../common/BlinkitLoaders';
-import { Phone, Mail, MapPin, ShieldCheck, MessageCircle, ExternalLink } from 'lucide-react';
+import { BRAND_CONTACT, BRAND_SLOGANS } from '../../data/brandInfo';
+import { Phone, Mail, MapPin, ShieldCheck } from 'lucide-react';
 
-function scrollToSection(id: string, label?: string) {
-  if (label) triggerSectionTransition(label);
+function scrollToSection(id: string, _label?: string) {
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -113,17 +111,7 @@ export const Footer: React.FC = () => {
                   About Us &amp; Leadership
                 </button>
               </li>
-              <li>
-                <a
-                  href={getWhatsAppUrl('Hello Gaon Ki Sugandh, please share the latest product rate list.')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-brand-green transition-colors inline-flex items-center gap-1 font-bold text-brand-dark"
-                >
-                  <span>Request Rate List on WhatsApp</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </li>
+
             </ul>
           </div>
 
@@ -142,17 +130,7 @@ export const Footer: React.FC = () => {
                   <span>{displayPhone}</span>
                 </a>
               </li>
-              <li>
-                <a
-                  href={getWhatsAppUrl('Hello Gaon Ki Sugandh, I want to place a home-delivery or WhatsApp order.')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 hover:text-brand-green transition-colors font-semibold text-brand-dark"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 text-brand-green shrink-0" />
-                  <span>WhatsApp Orders &amp; Delivery</span>
-                </a>
-              </li>
+
               {settings.supportEmail && (
                 <li>
                   <a

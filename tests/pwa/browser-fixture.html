@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PWA browser verification</title><body style="font:16px system-ui;padding:24px;color:#174428"><h1>Production worker verification</h1><p id="result">Running…</p><ul id="checks"></ul><a href="/">Open shop</a><script type="module">
+const list=document.getElementById('checks');const check=(label,pass)=>{const li=document.createElement('li');li.textContent=(pass?'PASS: ':'FAIL: ')+label;list.append(li);if(!pass)throw new Error(label);};
+try{
+ const registration=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
+ await navigator.serviceWorker.ready;
+ check('Service worker registered and activated',!!registration.active);
+ const keys=await caches.keys();const shell=keys.find(k=>k.startsWith('gks-shell-'));
+ check('Versioned application shell cache exists',!!shell);
+ const cache=await caches.open(shell);const entries=await cache.keys();
+ check('Offline HTML is precached',!!await cache.match('/'));
+ check('Hashed JavaScript and CSS are precached',entries.some(r=>/\/assets\/.*\.js/.test(r.url))&&entries.some(r=>/\/assets\/.*\.css/.test(r.url)));
+ check('No account, Supabase, order or payment response in shell cache',entries.every(r=>new URL(r.url).origin===location.origin&&!/supabase|razorpay|checkout|tracking|account|orders/.test(r.url)));
+ const manifest=await(await fetch('/manifest.webmanifest')).json();check('Manifest and standalone metadata',manifest.name==='Gaon Ki Sugandh'&&manifest.display==='standalone');
+ for(const icon of manifest.icons){const image=new Image();image.src=icon.src;await image.decode();const size=Number(icon.sizes.split('x')[0]);check(icon.src+' dimensions',image.naturalWidth===size&&image.naturalHeight===size);}
+ document.getElementById('result').textContent='All browser PWA checks passed. No push permission requested and no notifications sent.';
+}catch(e){document.getElementById('result').textContent='FAIL: '+e.message;}
+</script></body></html>

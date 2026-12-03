@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { registerPwa } from './pwa/runtime'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -9,11 +10,4 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-// PWA: register the static-asset service worker in production builds only (dev stays uncached).
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Installability is optional; the shop works without it.
-    });
-  });
-}
+registerPwa();

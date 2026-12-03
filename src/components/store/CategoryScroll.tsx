@@ -158,7 +158,7 @@ export const CategoryScroll: React.FC = () => {
   }, [selectedCategory]);
 
   return (
-    <section id="category-scroll-section" className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-4 min-w-0">
+    <section id="category-scroll-section" className="desktop-category-strip w-full max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-4 min-w-0">
       <div className="flex items-center justify-between mb-2.5 sm:mb-3 min-w-0 gap-2">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-brand-green animate-ping shrink-0" />

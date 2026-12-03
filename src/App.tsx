@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Header } from './components/common/Header';
-import { AppIntroAnimation } from './components/common/AppIntroAnimation';
-import { BlinkitStoreSkeleton, SectionTransitionBar } from './components/common/BlinkitLoaders';
+import { ProductLoadingAnimation } from './components/common/ProductLoadingAnimation';
 import { BottomNav } from './components/common/BottomNav';
 import { FloatingCartBar } from './components/common/FloatingCartBar';
 import { CartDrawer } from './components/common/CartDrawer';
@@ -15,6 +14,8 @@ import { CheckoutModal } from './components/checkout/CheckoutModal';
 import { OrderTrackingModal } from './components/tracking/OrderTrackingModal';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { isBackendConfigured } from './lib/supabase';
+import { StoreOpening } from './components/common/StoreOpening';
+import { PwaControls } from './components/common/PwaControls';
 
 // Top banner shown when required configuration is missing, allowing developers to inspect the UI on localhost.
 const PreviewBanner: React.FC = () => {
@@ -46,43 +47,7 @@ const PreviewBanner: React.FC = () => {
 };
 
 const MainApp: React.FC = () => {
-  const { activeView, catalogueStatus, catalogueError, refreshCatalogue } = useStore();
-  const [transitionState, setTransitionState] = useState<{ active: boolean; label: string }>({
-    active: false,
-    label: 'Loading section...',
-  });
-  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const prevViewRef = useRef(activeView);
-
-  const showTransition = React.useCallback((label: string) => {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-    setTransitionState({ active: true, label });
-    transitionTimerRef.current = setTimeout(() => {
-      setTransitionState((prev) => ({ ...prev, active: false }));
-    }, 450);
-  }, []);
-
-  useEffect(() => {
-    const onSectionTransition = (e: Event) => {
-      const detail = (e as CustomEvent<{ label?: string }>).detail;
-      showTransition(detail?.label || 'Loading section...');
-    };
-    window.addEventListener('gks:section-transition', onSectionTransition);
-    return () => {
-      window.removeEventListener('gks:section-transition', onSectionTransition);
-      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-    };
-  }, [showTransition]);
-
-  useEffect(() => {
-    if (prevViewRef.current !== activeView) {
-      prevViewRef.current = activeView;
-      showTransition(activeView === 'admin' ? 'Opening Store Admin...' : 'Opening Storefront...');
-    }
-  }, [activeView, showTransition]);
+  const { activeView, catalogueStatus, catalogueError, refreshCatalogue, products, isCatalogueRefreshing } = useStore();
 
   const isTableMissingError =
     catalogueError &&
@@ -93,9 +58,9 @@ const MainApp: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-brand-bg text-brand-dark flex flex-col font-sans selection:bg-brand-yellow selection:text-brand-dark w-full max-w-full overflow-x-clip">
-      <AppIntroAnimation />
-      <SectionTransitionBar active={transitionState.active} label={transitionState.label} />
       <ToastContainer />
+      <StoreOpening />
+      <PwaControls />
 
       {activeView === 'admin' ? (
         <AdminLayout />
@@ -103,7 +68,16 @@ const MainApp: React.FC = () => {
         <>
           <Header />
           <main className="flex-1 w-full max-w-full min-w-0">
-            {catalogueStatus === 'error' ? (
+            {catalogueError && products.length > 0 && (
+              <div role="alert" className="mx-auto max-w-7xl px-4 py-3 text-xs text-amber-900 bg-amber-50">
+                Could not refresh availability. Your loaded products are still here.
+                <button onClick={() => refreshCatalogue()} className="ml-2 font-bold underline">Try again</button>
+              </div>
+            )}
+            {isCatalogueRefreshing && products.length > 0 && (
+              <div className="text-center py-2 text-xs text-brand-muted"><ProductLoadingAnimation variant="inline" label="Refreshing pantry availability…" /></div>
+            )}
+            {catalogueStatus === 'error' && products.length === 0 ? (
               <div
                 role="alert"
                 className="max-w-lg mx-auto my-12 p-6 sm:p-8 bg-white rounded-3xl border border-amber-300 shadow-xl text-center space-y-4"
@@ -146,8 +120,8 @@ const MainApp: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ) : catalogueStatus === 'loading' ? (
-              <BlinkitStoreSkeleton />
+            ) : catalogueStatus === 'loading' && products.length === 0 ? (
+              <ProductLoadingAnimation variant="page" label="Gathering your pantry favourites…" />
             ) : (
               <StoreView />
             )}

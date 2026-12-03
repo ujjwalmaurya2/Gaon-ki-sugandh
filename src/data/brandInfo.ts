@@ -62,12 +62,13 @@ export interface PamphletCategoryItem {
 
 /**
  * Maps the 9 core brochure categories cleanly against the live 45-product storefront catalog.
- * Categories without active online SKUs route cleanly to WhatsApp availability enquiry instead of creating broken/empty pages.
+ * Categories without active online SKUs direct visitors to store enquiries.
  */
 export const PAMPHLET_CORE_CATEGORIES: PamphletCategoryItem[] = [
   {
     id: 'mustard-oil',
     title: 'Mustard Oil',
+    image: '/products/yellow-mustard-oil.webp',
     hindiSubtitle: 'Shuddh Sarson Ka Tel',
     description: 'Yellow Mustard Oil & Kali Mustard Oil in 1 Litre, 2 Litre and 5 Litre packs.',
     iconCategory: 'oils',
@@ -102,7 +103,7 @@ export const PAMPHLET_CORE_CATEGORIES: PamphletCategoryItem[] = [
     title: 'Groundnut Oil',
     hindiSubtitle: 'Moongfali Tel',
     description: 'Smooth peanut cooking oil offered in 1 Litre, 2 Litre and 5 Litre kitchen packs.',
-    image: '/products/moongfali-peanuts.webp',
+    image: '/products/groundnut-oil.webp',
     iconCategory: 'oils',
     mappedCategoryId: 'oils',
     searchFilter: 'Groundnut Oil',
@@ -138,7 +139,7 @@ export const PAMPHLET_CORE_CATEGORIES: PamphletCategoryItem[] = [
     description: 'Featured in our brochure; not currently stocked as an online checkout item.',
     iconCategory: 'oils',
     isAvailableInCatalog: false,
-    availabilityNote: 'Enquire on WhatsApp',
+    availabilityNote: 'Enquire in store',
   },
   {
     id: 'pure-desi-ghee',
@@ -147,7 +148,7 @@ export const PAMPHLET_CORE_CATEGORIES: PamphletCategoryItem[] = [
     description: 'Featured in our brochure; not currently stocked as an online checkout item.',
     iconCategory: 'sweeteners',
     isAvailableInCatalog: false,
-    availabilityNote: 'Enquire on WhatsApp',
+    availabilityNote: 'Enquire in store',
   },
   {
     id: 'pure-spices',

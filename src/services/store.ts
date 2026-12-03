@@ -2,6 +2,7 @@
 // Money is paise in the database and rupees in the UI; conversion happens only here.
 import { requireSupabase } from '../lib/supabase';
 import { BRAND_CONTACT, LEGACY_TEMPLATE_DEFAULTS } from '../data/brandInfo';
+import { PREVIEW_PRODUCTS } from '../data/previewCatalogue';
 import type { BumperOffer, CategoryId, Coupon, Product, ProductVariant, StoreSettings } from '../types';
 
 export const toRupees = (paise: number | null | undefined) => (paise ?? 0) / 100;
@@ -62,6 +63,13 @@ function mapProduct(r: any): Product {
       };
     });
   const img = [...(r.product_images ?? [])].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order)[0];
+  // Older catalogue rows may still have no image or the placeholder even though
+  // their finished packshot ships with the site. Preserve custom uploads.
+  const bundledProduct = PREVIEW_PRODUCTS.find((p) => p.slug === r.slug);
+  const bundledImage = bundledProduct?.imagePath ?? bundledProduct?.image;
+  const imagePath = !img?.storage_path || img.storage_path.endsWith('placeholder.svg')
+    ? bundledImage ?? img?.storage_path
+    : img.storage_path;
   return {
     id: r.id, slug: r.slug, name: r.name, hindiName: r.hindi_name ?? '', category: r.category_id as CategoryId,
     description: r.description ?? '', longDescription: r.long_description ?? undefined,
@@ -71,7 +79,7 @@ function mapProduct(r: any): Product {
     ingredients: r.ingredients ?? undefined,
     claimsVerificationStatus: r.claims_verification_status ?? undefined,
     origin: r.origin ?? '',
-    image: imageUrl(img?.storage_path), imagePath: img?.storage_path, variants,
+    image: imageUrl(imagePath), imagePath, variants,
     isFeatured: r.is_featured, isAvailable: r.is_active,
     lowStockThreshold: variants[0]?.lowStockThreshold ?? 5, sortOrder: r.sort_order,
     shelfLife: r.shelf_life ?? undefined, storageInfo: r.storage_info ?? undefined, tags: r.tags ?? [],
@@ -79,8 +87,7 @@ function mapProduct(r: any): Product {
 }
 
 // RLS decides what comes back: customers get published items, staff also get drafts.
-export async function fetchProducts(): Promise<Product[]> {
-  const db = requireSupabase();
+export async function fetchProducts(db = requireSupabase()): Promise<Product[]> {
   const primary = await db.from('products').select(PRODUCT_SELECT).order('sort_order').order('name');
   if (!primary.error) return (primary.data ?? []).map(mapProduct);
   if (isMissingColumnError(primary.error)) {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../../context/StoreContext';
-import { BRAND_SLOGANS, getWhatsAppUrl } from '../../data/brandInfo';
-import { ArrowRight, MessageCircle, Sparkles, Tag } from 'lucide-react';
+import { BRAND_SLOGANS } from '../../data/brandInfo';
+import { ArrowRight, ChevronDown, Sparkles, Tag } from 'lucide-react';
 
 export const HeroBanner: React.FC = () => {
   const { settings, setSelectedCategory, setSearchQuery, applyCoupon, products } = useStore();
@@ -21,8 +21,29 @@ export const HeroBanner: React.FC = () => {
   return (
     <section aria-label="Gaon Ki Sugandh brand mission" className="max-w-7xl mx-auto px-3 sm:px-6 pt-3 pb-2">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="md:hidden rounded-2xl bg-brand-greenDark text-white px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <img src="/brand/logo.png" alt="Gaon Ki Sugandh" className="w-10 h-10 rounded-lg bg-white p-0.5 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-sm font-extrabold leading-snug">{BRAND_SLOGANS.primaryHindi}</h2>
+              <p className="text-[10px] text-white/80 mt-1">{BRAND_SLOGANS.mottoHindi}</p>
+            </div>
+          </div>
+          <div className="flex items-start justify-between gap-3 mt-3 border-t border-white/15 pt-2.5">
+            <details className="group flex-1 min-w-0">
+              <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer text-[11px] font-semibold flex items-center gap-1.5 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-yellow">
+                Our promise <ChevronDown className="w-3 h-3 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+              </summary>
+              <p className="text-xs text-white/90 leading-relaxed mt-2">{BRAND_SLOGANS.heroSubtext}</p>
+              <p className="text-[11px] text-white/80 leading-relaxed mt-2">{BRAND_SLOGANS.missionStatement}</p>
+            </details>
+            <button type="button" onClick={() => scrollToProducts('all')} className="text-[11px] text-brand-yellow font-bold inline-flex items-center gap-1 py-1 shrink-0">
+              Explore products <ArrowRight className="w-3 h-3" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
         {/* Main Brand Hero Card */}
-        <div className="md:col-span-2 relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-green to-brand-greenDark p-5 sm:p-7 text-white shadow-soft flex flex-col justify-between min-h-[210px]">
+        <div className="hidden md:flex md:col-span-2 relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-green to-brand-greenDark p-5 sm:p-7 text-white shadow-soft flex-col justify-between min-h-[210px]">
           <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-15 pointer-events-none" aria-hidden="true">
             <svg viewBox="0 0 200 200" className="w-full h-full fill-current text-white">
               <path
@@ -73,15 +94,6 @@ export const HeroBanner: React.FC = () => {
               <ArrowRight className="w-4 h-4" />
             </button>
 
-            <a
-              href={getWhatsAppUrl('Hello Gaon Ki Sugandh, I would like to place an order on WhatsApp.')}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2.5 bg-white text-brand-greenDark hover:bg-emerald-50 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 shadow-sm transition-colors"
-            >
-              <MessageCircle className="w-4 h-4 text-brand-green shrink-0" />
-              <span>Order on WhatsApp</span>
-            </a>
 
             {settings.promoBannerCode && (
               <button

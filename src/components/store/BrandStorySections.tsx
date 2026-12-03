@@ -5,11 +5,9 @@ import {
   BRAND_SLOGANS,
   LEADERSHIP_INFO,
   PAMPHLET_CORE_CATEGORIES,
-  getWhatsAppUrl,
   type PamphletCategoryItem,
 } from '../../data/brandInfo';
 import { AnimatedCategoryIcon } from './AnimatedCategoryIcons';
-import { triggerSectionTransition } from '../common/BlinkitLoaders';
 import {
   ArrowRight,
   CheckCircle2,
@@ -18,7 +16,6 @@ import {
   ExternalLink,
   Info,
   MapPin,
-  MessageCircle,
   Phone,
   Scale,
   ShieldCheck,
@@ -26,14 +23,6 @@ import {
 } from 'lucide-react';
 
 function scrollToElement(id: string) {
-  const labels: Record<string, string> = {
-    'products-grid-section': 'Loading products...',
-    'contact-section': 'Opening Civil Lines Store...',
-    'oils-guide': 'Opening Edible Oils Guide...',
-    'jaggery-guide': 'Opening Desi Gud Guide...',
-    'about-us': 'Opening About Us...',
-  };
-  triggerSectionTransition(labels[id] || 'Loading section...');
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -67,7 +56,7 @@ export const CoreCategoriesGuideSection: React.FC = () => {
               Our 9 Signature Kitchen Categories
             </h2>
             <p className="text-xs sm:text-sm text-brand-muted mt-1 max-w-2xl leading-relaxed">
-              Explore how our brochure staples connect directly to live purchasable products. Categories not yet listed for online checkout can be checked directly via WhatsApp.
+              Explore how our brochure staples connect directly to live purchasable products. For categories not listed online, please call or visit our store.
             </p>
           </div>
           <button
@@ -129,19 +118,7 @@ export const CoreCategoriesGuideSection: React.FC = () => {
                       <span>View Items</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
-                  ) : (
-                    <a
-                      href={getWhatsAppUrl(
-                        `Hello Gaon Ki Sugandh, please share availability and pricing for ${item.title} (${item.hindiSubtitle}).`
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-black text-amber-800 hover:text-amber-950 flex items-center gap-1 shrink-0"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      <span>Ask Stock</span>
-                    </a>
-                  )}
+                  ) : <a href={BRAND_CONTACT.phoneHref} className="text-xs font-bold text-brand-green">Call store</a>}
                 </div>
               </div>
             </div>
@@ -248,7 +225,7 @@ export const OilEducationSection: React.FC = () => {
               <span>Transparent Oil Selection at Our Civil Lines, Prayagraj Store</span>
             </div>
             <p className="text-xs text-brand-muted leading-relaxed">
-              We stock Til (Sesame), Alsi (Flaxseed), Groundnut, Yellow Mustard, and Kali Mustard oils in 1 L, 2 L, and 5 L packs. Visit our Civil Lines store or message us on WhatsApp to confirm batch extraction details before ordering.
+              We stock Til (Sesame), Alsi (Flaxseed), Groundnut, Yellow Mustard, and Kali Mustard oils in 1 L, 2 L, and 5 L packs. Visit our Civil Lines store or call to confirm batch extraction details before ordering.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -456,17 +433,6 @@ export const AboutFounderSection: React.FC = () => {
                 <span>Visit Our Store</span>
               </button>
 
-              <a
-                href={getWhatsAppUrl(
-                  'Hello Gaon Ki Sugandh, please share the latest product rate list.'
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-5 py-2.5 bg-white hover:bg-brand-yellowPale border border-brand-border text-brand-dark text-xs sm:text-sm font-black rounded-xl flex items-center gap-2 transition-colors"
-              >
-                <MessageCircle className="w-4 h-4 text-brand-green" />
-                <span>Get the Latest Product Rate List</span>
-              </a>
             </div>
           </div>
         </div>
@@ -505,7 +471,7 @@ export const StoreContactSection: React.FC = () => {
               Visit Gaon Ki Sugandh in Civil Lines, Prayagraj
             </h2>
             <p className="text-xs sm:text-sm text-brand-muted leading-relaxed">
-              Reach out on WhatsApp or phone for product availability, bulk or household orders, delivery confirmation in your area, or the latest rate list.
+              Call our store for product availability, bulk or household orders, delivery confirmation in your area, or the latest rate list.
             </p>
 
             <div className="p-4 rounded-2xl bg-brand-bg border border-brand-border flex items-start justify-between gap-3">
@@ -547,25 +513,6 @@ export const StoreContactSection: React.FC = () => {
               <ArrowRight className="w-4 h-4 text-brand-green shrink-0" />
             </a>
 
-            <a
-              href={getWhatsAppUrl('Hello Gaon Ki Sugandh, I would like to place an order / ask about home delivery.')}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-between p-4 rounded-2xl bg-brand-yellowPale/70 hover:bg-brand-yellowPale border border-brand-yellow/60 transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-brand-dark text-brand-yellow flex items-center justify-center shrink-0">
-                  <MessageCircle className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 block">
-                    WhatsApp Order &amp; Home Delivery
-                  </span>
-                  <span className="text-sm font-black text-brand-dark">{displayPhone}</span>
-                </div>
-              </div>
-              <ExternalLink className="w-4 h-4 text-brand-dark shrink-0" />
-            </a>
 
             <a
               href={BRAND_CONTACT.mapsUrl}

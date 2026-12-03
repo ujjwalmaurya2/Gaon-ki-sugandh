@@ -8,6 +8,18 @@ interface ProductImageFrameProps {
   compact?: boolean;
 }
 
+function ProductPhoto({ product, className, onError }: { product: Product; className: string; onError: () => void }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <span className="relative w-full h-full flex items-center justify-center" aria-busy={!loaded}>
+      {!loaded && <span aria-hidden="true" className="absolute inset-0 rounded-xl bg-[#F4EFE4]" />}
+      <img src={product.image} alt={product.name} loading="lazy" decoding="async"
+        onLoad={() => setLoaded(true)} onError={onError}
+        style={{ opacity: loaded ? 1 : 0 }} className={className} />
+    </span>
+  );
+}
+
 /**
  * Renders either the product's generated/uploaded image or, for items whose
  * Gemini image generation is still pending, a clean Gaon Ki Sugandh branded
@@ -18,22 +30,17 @@ export const ProductImageFrame: React.FC<ProductImageFrameProps> = ({
   className = 'w-full h-full object-contain',
   compact = false,
 }) => {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
 
   const isPendingPlaceholder =
     !product.image ||
     product.image.endsWith('placeholder.svg') ||
-    imgFailed;
+    failedSource === product.image;
 
   if (!isPendingPlaceholder) {
     return (
-      <img
-        src={product.image}
-        alt={product.name}
-        loading="lazy"
-        onError={() => setImgFailed(true)}
-        className={className}
-      />
+      <ProductPhoto key={product.image} product={product} className={className}
+        onError={() => setFailedSource(product.image)} />
     );
   }
 
