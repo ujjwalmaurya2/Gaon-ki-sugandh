@@ -1,0 +1,54 @@
+-- ============================================================================
+-- Gaon Ki Sugandh — Migration 11: Sync 25 Branded WebP Product Images
+-- ============================================================================
+
+delete from public.product_images where product_id = (select id from public.products where slug = 'mamra-badaam') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/mamra-badaam.webp', 'Mamra Badaam (Almonds)', true from public.products where slug = 'mamra-badaam';
+delete from public.product_images where product_id = (select id from public.products where slug = 'cashew-nuts') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/cashew-nuts.webp', 'Cashew Nuts (Kaju)', true from public.products where slug = 'cashew-nuts';
+delete from public.product_images where product_id = (select id from public.products where slug = 'walnut-akhrot') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/walnut-akhrot.webp', 'Walnut (Akhrot)', true from public.products where slug = 'walnut-akhrot';
+delete from public.product_images where product_id = (select id from public.products where slug = 'anjeer-figs') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/anjeer-figs.webp', 'Anjeer (Dried Figs)', true from public.products where slug = 'anjeer-figs';
+delete from public.product_images where product_id = (select id from public.products where slug = 'khubani-apricots') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/khubani-apricots.webp', 'Khubani (Dried Apricots)', true from public.products where slug = 'khubani-apricots';
+delete from public.product_images where product_id = (select id from public.products where slug = 'kishmish-raisins') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/kishmish-raisins.webp', 'Kishmish (Raisins)', true from public.products where slug = 'kishmish-raisins';
+delete from public.product_images where product_id = (select id from public.products where slug = 'roasted-chana') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/roasted-chana.webp', 'Roasted Chana', true from public.products where slug = 'roasted-chana';
+delete from public.product_images where product_id = (select id from public.products where slug = 'moongfali-peanuts') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/moongfali-peanuts.webp', 'Moongfali (Peanuts)', true from public.products where slug = 'moongfali-peanuts';
+delete from public.product_images where product_id = (select id from public.products where slug = 'khand') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/khand.webp', 'Khand', true from public.products where slug = 'khand';
+delete from public.product_images where product_id = (select id from public.products where slug = 'boora') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/boora.webp', 'Boora', true from public.products where slug = 'boora';
+delete from public.product_images where product_id = (select id from public.products where slug = 'gud-jaggery') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/gud-jaggery.webp', 'Gud (Jaggery)', true from public.products where slug = 'gud-jaggery';
+delete from public.product_images where product_id = (select id from public.products where slug = 'arhar-kauli-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/arhar-kauli-daal.webp', 'Arhar Kauli Daal', true from public.products where slug = 'arhar-kauli-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'rajma') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/rajma.webp', 'Rajma', true from public.products where slug = 'rajma';
+delete from public.product_images where product_id = (select id from public.products where slug = 'arhar-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/arhar-daal.webp', 'Arhar Daal', true from public.products where slug = 'arhar-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'urad-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/urad-daal.webp', 'Urad', true from public.products where slug = 'urad-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'moong-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/moong-daal.webp', 'Moong Daal (Chilka & Dhuli)', true from public.products where slug = 'moong-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'masoor-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/masoor-daal.webp', 'Masoor (Kali & Laal)', true from public.products where slug = 'masoor-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'chana-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/chana-daal.webp', 'Chana Daal', true from public.products where slug = 'chana-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'kabuli-chana') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/kabuli-chana.webp', 'Kabuli Chana', true from public.products where slug = 'kabuli-chana';
+delete from public.product_images where product_id = (select id from public.products where slug = 'matar-sabut') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/matar-sabut.webp', 'Matar Sabut', true from public.products where slug = 'matar-sabut';
+delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-gold') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/basmati-gold.webp', 'Basmati Gold', true from public.products where slug = 'basmati-gold';
+delete from public.product_images where product_id = (select id from public.products where slug = 'kala-namak-rice') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/kala-namak-rice.webp', 'Kala Namak Rice', true from public.products where slug = 'kala-namak-rice';
+delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-kitchen-king') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/basmati-kitchen-king.webp', 'Basmati Kitchen King', true from public.products where slug = 'basmati-kitchen-king';
+delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-rice') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/basmati-rice.webp', 'Basmati', true from public.products where slug = 'basmati-rice';
+delete from public.product_images where product_id = (select id from public.products where slug = 'rice-daftari') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/rice-daftari.webp', 'Rice Daftari', true from public.products where slug = 'rice-daftari';

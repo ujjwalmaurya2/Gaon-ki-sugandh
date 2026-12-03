@@ -1321,6 +1321,25 @@ fs.writeFileSync(
   'utf8'
 );
 
+// Emit Migration 11: Sync primary WebP image paths for all generated packshots
+const imgSyncLines = [
+  '-- ============================================================================',
+  `-- Gaon Ki Sugandh — Migration 11: Sync ${existingWebp.size} Branded WebP Product Images`,
+  '-- ============================================================================',
+  '',
+];
+for (const p of ENRICHED_PRODUCTS) {
+  if (!existingWebp.has(p.slug)) continue;
+  const imgPath = `/products/${p.slug}.webp`;
+  imgSyncLines.push(`delete from public.product_images where product_id = (select id from public.products where slug = ${sqlStr(p.slug)}) and is_primary = true;`);
+  imgSyncLines.push(`insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, ${sqlStr(imgPath)}, ${sqlStr(p.name)}, true from public.products where slug = ${sqlStr(p.slug)};`);
+}
+fs.writeFileSync(
+  path.join(root, 'supabase', 'migrations', '20261203000011_sync_existing_product_images.sql'),
+  imgSyncLines.join('\n') + '\n',
+  'utf8'
+);
+
 // Update seed.sql cleanly to include both catalog + structured descriptions
 const seedSql = buildCatalogUpsertSql({ isMigration: false }) + '\n' +
   ENRICHED_PRODUCTS.map(

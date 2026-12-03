@@ -2163,7 +2163,8 @@ Ingredients: Arhar Daal (Split Pigeon Peas).
 
 Storage Instructions: Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Selected Produce', ARRAY['Pulses & Daal']::text[], false, true, 13)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'arhar-daal') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'arhar-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/arhar-daal.webp', 'Arhar Daal', true from public.products where slug = 'arhar-daal';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('98efc988-a102-47f7-8602-49480f097e70', (select id from public.products where slug = 'arhar-daal'), 'GKS-DAL-ARHAR-500G', '500 g', 9000, 9000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 45 where sku = 'GKS-DAL-ARHAR-500G' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 45, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2185,7 +2186,8 @@ Ingredients: Urad Dal (Black Gram) — whole/split format confirmation awaiting 
 
 Storage Instructions: Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Selected Produce', ARRAY['Pulses & Daal']::text[], false, true, 14)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'urad-daal') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'urad-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/urad-daal.webp', 'Urad', true from public.products where slug = 'urad-daal';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('0994939b-4a43-49f7-82bb-65ca7b1088b7', (select id from public.products where slug = 'urad-daal'), 'GKS-DAL-URAD-500G', '500 g', 9000, 9000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 35 where sku = 'GKS-DAL-URAD-500G' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 35, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2207,7 +2209,8 @@ Ingredients: Green Split Moong Daal (Chilka) OR Washed Yellow Split Moong Daal (
 
 Storage Instructions: Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Selected Produce', ARRAY['Pulses & Daal', 'Chilka & Dhuli']::text[], false, true, 15)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'moong-daal') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'moong-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/moong-daal.webp', 'Moong Daal (Chilka & Dhuli)', true from public.products where slug = 'moong-daal';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('745266d0-3767-4e7c-8e6a-9de0d31a71fe', (select id from public.products where slug = 'moong-daal'), 'GKS-DAL-MOONG-CHILKA-500G', 'Chilka - 500 g', 7500, 7500, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 35 where sku = 'GKS-DAL-MOONG-CHILKA-500G' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 35, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2235,7 +2238,8 @@ Ingredients: Whole Kali Masoor Lentils OR Split Laal Masoor Lentils, based on se
 
 Storage Instructions: Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Selected Produce', ARRAY['Pulses & Daal', 'Kali & Laal']::text[], false, true, 16)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'masoor-daal') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'masoor-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/masoor-daal.webp', 'Masoor (Kali & Laal)', true from public.products where slug = 'masoor-daal';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('1b5ed76f-d6a4-445f-839a-1fcc5dbbfc6a', (select id from public.products where slug = 'masoor-daal'), 'GKS-DAL-MASOOR-KALI-500G', 'Kali - 500 g', 7000, 7000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 35 where sku = 'GKS-DAL-MASOOR-KALI-500G' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 35, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2263,7 +2267,8 @@ Ingredients: Chana Daal (Split Bengal Gram).
 
 Storage Instructions: Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Selected Produce', ARRAY['Pulses & Daal']::text[], false, true, 17)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'chana-daal') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'chana-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/chana-daal.webp', 'Chana Daal', true from public.products where slug = 'chana-daal';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('ae543965-b115-422c-8b02-338fabde1fdd', (select id from public.products where slug = 'chana-daal'), 'GKS-DAL-CHANA-500G', '500 g', 7000, 7000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 40 where sku = 'GKS-DAL-CHANA-500G' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 40, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2285,7 +2290,8 @@ Ingredients: Kabuli Chana (White Chickpeas).
 
 Storage Instructions: Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Selected Produce', ARRAY['Pulses & Daal']::text[], false, true, 18)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'kabuli-chana') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'kabuli-chana') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/kabuli-chana.webp', 'Kabuli Chana', true from public.products where slug = 'kabuli-chana';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('0a226139-ff8e-4da9-8997-fce929f2c126', (select id from public.products where slug = 'kabuli-chana'), 'GKS-DAL-KABULI-500G', '500 g', 7000, 7000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 40 where sku = 'GKS-DAL-KABULI-500G' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 40, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2307,7 +2313,8 @@ Ingredients: Dried Whole Peas (Matar Sabut).
 
 Storage Instructions: Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Store in a clean, dry, airtight container in a cool pantry away from moisture, heat, and pests.', 'Selected Produce', ARRAY['Pulses & Daal']::text[], false, true, 19)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'matar-sabut') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'matar-sabut') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/matar-sabut.webp', 'Matar Sabut', true from public.products where slug = 'matar-sabut';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('85509750-0ba1-4de4-8e82-6d41527ee226', (select id from public.products where slug = 'matar-sabut'), 'GKS-DAL-MATAR-500G', '500 g', 5000, 5000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 40 where sku = 'GKS-DAL-MATAR-500G' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 40, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2329,7 +2336,8 @@ Ingredients: Basmati Rice (Basmati Gold).
 
 Storage Instructions: Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Selected Produce', ARRAY['Rice Varieties']::text[], true, true, 20)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-gold') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-gold') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/basmati-gold.webp', 'Basmati Gold', true from public.products where slug = 'basmati-gold';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('3afd0be2-05bf-4c03-8d7c-930239348fa8', (select id from public.products where slug = 'basmati-gold'), 'GKS-RICE-GOLD-1KG', '1 kg', 15000, 15000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 40 where sku = 'GKS-RICE-GOLD-1KG' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 40, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2354,7 +2362,8 @@ Ingredients: Kala Namak Rice.
 
 Storage Instructions: Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Selected Produce', ARRAY['Rice Varieties']::text[], false, true, 21)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'kala-namak-rice') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'kala-namak-rice') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/kala-namak-rice.webp', 'Kala Namak Rice', true from public.products where slug = 'kala-namak-rice';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('ff95e914-cf1c-4131-8401-bc7a8ae7f70b', (select id from public.products where slug = 'kala-namak-rice'), 'GKS-RICE-KALANAMAK-1KG', '1 kg', 14000, 14000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 35 where sku = 'GKS-RICE-KALANAMAK-1KG' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 35, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2379,7 +2388,8 @@ Ingredients: Basmati Rice (Kitchen King).
 
 Storage Instructions: Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Selected Produce', ARRAY['Rice Varieties']::text[], false, true, 22)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-kitchen-king') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-kitchen-king') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/basmati-kitchen-king.webp', 'Basmati Kitchen King', true from public.products where slug = 'basmati-kitchen-king';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('c1af2fd1-2da8-4280-8707-6cf03104b96e', (select id from public.products where slug = 'basmati-kitchen-king'), 'GKS-RICE-KKING-1KG', '1 kg', 12000, 12000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 40 where sku = 'GKS-RICE-KKING-1KG' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 40, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2404,7 +2414,8 @@ Ingredients: Basmati Rice.
 
 Storage Instructions: Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Selected Produce', ARRAY['Rice Varieties']::text[], false, true, 23)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-rice') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-rice') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/basmati-rice.webp', 'Basmati', true from public.products where slug = 'basmati-rice';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('d7a2021e-35d9-4108-8e07-292b63b52405', (select id from public.products where slug = 'basmati-rice'), 'GKS-RICE-BAS-1KG', '1 kg', 10000, 10000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 45 where sku = 'GKS-RICE-BAS-1KG' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 45, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -2429,7 +2440,8 @@ Ingredients: Rice (Daftari Variety).
 
 Storage Instructions: Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Keep in a clean, tightly sealed, dry container away from moisture, strong odours, and direct sunlight.', 'Selected Produce', ARRAY['Rice Varieties']::text[], false, true, 24)
   on conflict (slug) do update set category_id = excluded.category_id, name = excluded.name, hindi_name = excluded.hindi_name, description = excluded.description, long_description = excluded.long_description, storage_info = excluded.storage_info, origin = excluded.origin, tags = excluded.tags, is_featured = excluded.is_featured, is_active = true, sort_order = excluded.sort_order;
-delete from public.product_images where product_id = (select id from public.products where slug = 'rice-daftari') and storage_path not like '%.webp';
+delete from public.product_images where product_id = (select id from public.products where slug = 'rice-daftari') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/rice-daftari.webp', 'Rice Daftari', true from public.products where slug = 'rice-daftari';
 insert into public.product_variants (id, product_id, sku, name, price_paise, mrp_paise, low_stock_threshold, is_active, sort_order) values ('4c49029d-bdda-4c62-85c7-3690af69fdc9', (select id from public.products where slug = 'rice-daftari'), 'GKS-RICE-DAFTARI-1KG', '1 kg', 8000, 8000, 8, true, 0)
   on conflict (sku) do update set product_id = excluded.product_id, name = excluded.name, price_paise = excluded.price_paise, mrp_paise = excluded.mrp_paise, is_active = true, sort_order = excluded.sort_order;
 with v as (update public.product_variants set stock_on_hand = 50 where sku = 'GKS-RICE-DAFTARI-1KG' and stock_on_hand = 0 and not exists (select 1 from public.inventory_movements im where im.variant_id = public.product_variants.id) returning *) insert into public.inventory_movements (variant_id, movement_type, on_hand_change, on_hand_after, reserved_after, reason, idempotency_key) select id, 'opening', 50, stock_on_hand, stock_reserved, 'Catalog v2 opening stock', 'catalog-v2-opening-' || id from v;
@@ -3982,4 +3994,64 @@ update public.store_settings set
   promo_banner_discount = 'Milawat Ke Khilaf Jang',
   online_ordering_enabled = true
 where id = true;
+
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- MIGRATION: 20261203000011_sync_existing_product_images.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- ============================================================================
+-- Gaon Ki Sugandh — Migration 11: Sync 25 Branded WebP Product Images
+-- ============================================================================
+
+delete from public.product_images where product_id = (select id from public.products where slug = 'mamra-badaam') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/mamra-badaam.webp', 'Mamra Badaam (Almonds)', true from public.products where slug = 'mamra-badaam';
+delete from public.product_images where product_id = (select id from public.products where slug = 'cashew-nuts') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/cashew-nuts.webp', 'Cashew Nuts (Kaju)', true from public.products where slug = 'cashew-nuts';
+delete from public.product_images where product_id = (select id from public.products where slug = 'walnut-akhrot') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/walnut-akhrot.webp', 'Walnut (Akhrot)', true from public.products where slug = 'walnut-akhrot';
+delete from public.product_images where product_id = (select id from public.products where slug = 'anjeer-figs') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/anjeer-figs.webp', 'Anjeer (Dried Figs)', true from public.products where slug = 'anjeer-figs';
+delete from public.product_images where product_id = (select id from public.products where slug = 'khubani-apricots') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/khubani-apricots.webp', 'Khubani (Dried Apricots)', true from public.products where slug = 'khubani-apricots';
+delete from public.product_images where product_id = (select id from public.products where slug = 'kishmish-raisins') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/kishmish-raisins.webp', 'Kishmish (Raisins)', true from public.products where slug = 'kishmish-raisins';
+delete from public.product_images where product_id = (select id from public.products where slug = 'roasted-chana') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/roasted-chana.webp', 'Roasted Chana', true from public.products where slug = 'roasted-chana';
+delete from public.product_images where product_id = (select id from public.products where slug = 'moongfali-peanuts') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/moongfali-peanuts.webp', 'Moongfali (Peanuts)', true from public.products where slug = 'moongfali-peanuts';
+delete from public.product_images where product_id = (select id from public.products where slug = 'khand') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/khand.webp', 'Khand', true from public.products where slug = 'khand';
+delete from public.product_images where product_id = (select id from public.products where slug = 'boora') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/boora.webp', 'Boora', true from public.products where slug = 'boora';
+delete from public.product_images where product_id = (select id from public.products where slug = 'gud-jaggery') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/gud-jaggery.webp', 'Gud (Jaggery)', true from public.products where slug = 'gud-jaggery';
+delete from public.product_images where product_id = (select id from public.products where slug = 'arhar-kauli-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/arhar-kauli-daal.webp', 'Arhar Kauli Daal', true from public.products where slug = 'arhar-kauli-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'rajma') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/rajma.webp', 'Rajma', true from public.products where slug = 'rajma';
+delete from public.product_images where product_id = (select id from public.products where slug = 'arhar-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/arhar-daal.webp', 'Arhar Daal', true from public.products where slug = 'arhar-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'urad-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/urad-daal.webp', 'Urad', true from public.products where slug = 'urad-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'moong-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/moong-daal.webp', 'Moong Daal (Chilka & Dhuli)', true from public.products where slug = 'moong-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'masoor-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/masoor-daal.webp', 'Masoor (Kali & Laal)', true from public.products where slug = 'masoor-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'chana-daal') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/chana-daal.webp', 'Chana Daal', true from public.products where slug = 'chana-daal';
+delete from public.product_images where product_id = (select id from public.products where slug = 'kabuli-chana') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/kabuli-chana.webp', 'Kabuli Chana', true from public.products where slug = 'kabuli-chana';
+delete from public.product_images where product_id = (select id from public.products where slug = 'matar-sabut') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/matar-sabut.webp', 'Matar Sabut', true from public.products where slug = 'matar-sabut';
+delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-gold') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/basmati-gold.webp', 'Basmati Gold', true from public.products where slug = 'basmati-gold';
+delete from public.product_images where product_id = (select id from public.products where slug = 'kala-namak-rice') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/kala-namak-rice.webp', 'Kala Namak Rice', true from public.products where slug = 'kala-namak-rice';
+delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-kitchen-king') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/basmati-kitchen-king.webp', 'Basmati Kitchen King', true from public.products where slug = 'basmati-kitchen-king';
+delete from public.product_images where product_id = (select id from public.products where slug = 'basmati-rice') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/basmati-rice.webp', 'Basmati', true from public.products where slug = 'basmati-rice';
+delete from public.product_images where product_id = (select id from public.products where slug = 'rice-daftari') and is_primary = true;
+insert into public.product_images (product_id, storage_path, alt_text, is_primary) select id, '/products/rice-daftari.webp', 'Rice Daftari', true from public.products where slug = 'rice-daftari';
 

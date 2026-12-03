@@ -29,8 +29,12 @@ def detect_interior_label(img_rgb: np.ndarray):
     lum = 0.299 * r + 0.587 * g + 0.114 * b
     sat = np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)
 
-    for lum_min, sat_max in [(204, 48), (196, 65), (188, 55)]:
-        mask = (lum > lum_min) & (sat < sat_max) & (r >= b - 4)
+    for mask_fn in [
+        lambda: (r - b >= 10) & (r >= g - 6) & (lum >= 155) & (sat < 85),
+        lambda: (lum > 180) & (sat < 68) & (r >= b - 4),
+        lambda: (lum > 165) & (sat < 78) & (r >= b - 2),
+    ]:
+        mask = mask_fn()
         visited = np.zeros((sh, sw), dtype=bool)
         best = None
         best_score = -1.0
@@ -56,17 +60,17 @@ def detect_interior_label(img_rgb: np.ndarray):
                     if touches_edge:
                         continue
                     area = len(pts)
-                    if area < sh * sw * 0.015 or area > sh * sw * 0.30:
+                    if area < sh * sw * 0.025 or area > sh * sw * 0.30:
                         continue
                     arr_pts = np.array(pts)
                     y1, x1 = arr_pts.min(axis=0)
                     y2, x2 = arr_pts.max(axis=0)
                     bw = (x2 - x1) * ds
                     bh = (y2 - y1) * ds
-                    if bw < w * 0.10 or bh < h * 0.10:
+                    if bw < w * 0.18 or bh < h * 0.14:
                         continue
                     rect_fill = (area * ds * ds) / max(1, bw * bh)
-                    if rect_fill < 0.62:
+                    if rect_fill < 0.70:
                         continue
                     score = area * rect_fill
                     if score > best_score:
@@ -156,5 +160,7 @@ if __name__ == "__main__":
     p.add_argument("--logo", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--size", type=int, default=800)
+    p.add_argument("--box", default=None, help="Optional manual label box x1,y1,x2,y2")
     args = p.parse_args()
-    print(composite_logo(args.raw, args.logo, args.out, args.size))
+    manual = tuple(int(v) for v in args.box.split(",")) if args.box else None
+    print(composite_logo(args.raw, args.logo, args.out, args.size, manual))

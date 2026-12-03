@@ -780,7 +780,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 13,
-    "image": "/products/placeholder.svg",
+    "image": "/products/arhar-daal.webp",
+    "imagePath": "/products/arhar-daal.webp",
     "variants": [
       {
         "id": "98efc988-a102-47f7-8602-49480f097e70",
@@ -834,7 +835,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 14,
-    "image": "/products/placeholder.svg",
+    "image": "/products/urad-daal.webp",
+    "imagePath": "/products/urad-daal.webp",
     "variants": [
       {
         "id": "0994939b-4a43-49f7-82bb-65ca7b1088b7",
@@ -889,7 +891,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 15,
-    "image": "/products/placeholder.svg",
+    "image": "/products/moong-daal.webp",
+    "imagePath": "/products/moong-daal.webp",
     "variants": [
       {
         "id": "745266d0-3767-4e7c-8e6a-9de0d31a71fe",
@@ -968,7 +971,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 16,
-    "image": "/products/placeholder.svg",
+    "image": "/products/masoor-daal.webp",
+    "imagePath": "/products/masoor-daal.webp",
     "variants": [
       {
         "id": "1b5ed76f-d6a4-445f-839a-1fcc5dbbfc6a",
@@ -1046,7 +1050,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 17,
-    "image": "/products/placeholder.svg",
+    "image": "/products/chana-daal.webp",
+    "imagePath": "/products/chana-daal.webp",
     "variants": [
       {
         "id": "ae543965-b115-422c-8b02-338fabde1fdd",
@@ -1100,7 +1105,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 18,
-    "image": "/products/placeholder.svg",
+    "image": "/products/kabuli-chana.webp",
+    "imagePath": "/products/kabuli-chana.webp",
     "variants": [
       {
         "id": "0a226139-ff8e-4da9-8997-fce929f2c126",
@@ -1154,7 +1160,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 19,
-    "image": "/products/placeholder.svg",
+    "image": "/products/matar-sabut.webp",
+    "imagePath": "/products/matar-sabut.webp",
     "variants": [
       {
         "id": "85509750-0ba1-4de4-8e82-6d41527ee226",
@@ -1208,7 +1215,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 20,
-    "image": "/products/placeholder.svg",
+    "image": "/products/basmati-gold.webp",
+    "imagePath": "/products/basmati-gold.webp",
     "variants": [
       {
         "id": "3afd0be2-05bf-4c03-8d7c-930239348fa8",
@@ -1274,7 +1282,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 21,
-    "image": "/products/placeholder.svg",
+    "image": "/products/kala-namak-rice.webp",
+    "imagePath": "/products/kala-namak-rice.webp",
     "variants": [
       {
         "id": "ff95e914-cf1c-4131-8401-bc7a8ae7f70b",
@@ -1340,7 +1349,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 22,
-    "image": "/products/placeholder.svg",
+    "image": "/products/basmati-kitchen-king.webp",
+    "imagePath": "/products/basmati-kitchen-king.webp",
     "variants": [
       {
         "id": "c1af2fd1-2da8-4280-8707-6cf03104b96e",
@@ -1406,7 +1416,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 23,
-    "image": "/products/placeholder.svg",
+    "image": "/products/basmati-rice.webp",
+    "imagePath": "/products/basmati-rice.webp",
     "variants": [
       {
         "id": "d7a2021e-35d9-4108-8e07-292b63b52405",
@@ -1472,7 +1483,8 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 24,
-    "image": "/products/placeholder.svg",
+    "image": "/products/rice-daftari.webp",
+    "imagePath": "/products/rice-daftari.webp",
     "variants": [
       {
         "id": "4c49029d-bdda-4c62-85c7-3690af69fdc9",
