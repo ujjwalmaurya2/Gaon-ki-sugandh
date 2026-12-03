@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Header } from './components/common/Header';
 import { AppIntroAnimation } from './components/common/AppIntroAnimation';
+import { BlinkitStoreSkeleton, SectionTransitionBar } from './components/common/BlinkitLoaders';
 import { BottomNav } from './components/common/BottomNav';
 import { FloatingCartBar } from './components/common/FloatingCartBar';
 import { CartDrawer } from './components/common/CartDrawer';
@@ -46,6 +47,42 @@ const PreviewBanner: React.FC = () => {
 
 const MainApp: React.FC = () => {
   const { activeView, catalogueStatus, catalogueError, refreshCatalogue } = useStore();
+  const [transitionState, setTransitionState] = useState<{ active: boolean; label: string }>({
+    active: false,
+    label: 'Loading section...',
+  });
+  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevViewRef = useRef(activeView);
+
+  const showTransition = React.useCallback((label: string) => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    setTransitionState({ active: true, label });
+    transitionTimerRef.current = setTimeout(() => {
+      setTransitionState((prev) => ({ ...prev, active: false }));
+    }, 450);
+  }, []);
+
+  useEffect(() => {
+    const onSectionTransition = (e: Event) => {
+      const detail = (e as CustomEvent<{ label?: string }>).detail;
+      showTransition(detail?.label || 'Loading section...');
+    };
+    window.addEventListener('gks:section-transition', onSectionTransition);
+    return () => {
+      window.removeEventListener('gks:section-transition', onSectionTransition);
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    };
+  }, [showTransition]);
+
+  useEffect(() => {
+    if (prevViewRef.current !== activeView) {
+      prevViewRef.current = activeView;
+      showTransition(activeView === 'admin' ? 'Opening Store Admin...' : 'Opening Storefront...');
+    }
+  }, [activeView, showTransition]);
 
   const isTableMissingError =
     catalogueError &&
@@ -57,6 +94,7 @@ const MainApp: React.FC = () => {
   return (
     <div className="min-h-screen bg-brand-bg text-brand-dark flex flex-col font-sans selection:bg-brand-yellow selection:text-brand-dark w-full max-w-full overflow-x-clip">
       <AppIntroAnimation />
+      <SectionTransitionBar active={transitionState.active} label={transitionState.label} />
       <ToastContainer />
 
       {activeView === 'admin' ? (
@@ -109,15 +147,7 @@ const MainApp: React.FC = () => {
                 </div>
               </div>
             ) : catalogueStatus === 'loading' ? (
-              <div
-                role="status"
-                className="max-w-7xl mx-auto p-6 grid grid-cols-2 sm:grid-cols-4 gap-3"
-                aria-label="Loading products"
-              >
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="h-56 rounded-2xl bg-white border border-brand-border animate-pulse" />
-                ))}
-              </div>
+              <BlinkitStoreSkeleton />
             ) : (
               <StoreView />
             )}

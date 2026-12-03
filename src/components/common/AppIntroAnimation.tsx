@@ -99,13 +99,18 @@ export const AppIntroAnimation: React.FC = () => {
       aria-label="Welcome to Gaon Ki Sugandh"
       onClick={handleSkip}
       className={`fixed inset-0 z-[60] flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer transition-all duration-350 ease-out ${
-        isExiting ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100'
-      } bg-gradient-to-b from-[#FFFDF8] via-[#FAF9F5] to-[#F3F5F2]`}
+        isExiting ? 'opacity-0 scale-[1.03] pointer-events-none' : 'opacity-100 scale-100'
+      } bg-gradient-to-b from-[#F8CB46] via-[#FAD45B] to-[#FFF2BD]`}
     >
-      {/* Ambient Organic Warm Glow */}
-      <div 
-        className={`absolute w-[320px] h-[320px] sm:w-[460px] sm:h-[460px] rounded-full bg-gradient-to-tr from-brand-yellowLight/50 via-emerald-100/35 to-brand-greenLight/45 blur-3xl pointer-events-none transition-transform duration-1000 ease-out ${
-          phase === 'enter' ? 'scale-75 opacity-40' : 'scale-105 opacity-80'
+      {/* Top Blinkit-Style Progress Bar */}
+      <div className="absolute top-0 left-0 right-0 h-1.5 bg-black/10 overflow-hidden">
+        <div className="h-full w-full bg-brand-green blinkit-progress-sweep" />
+      </div>
+
+      {/* Subtle Radial Warm Glow */}
+      <div
+        className={`absolute w-[340px] h-[340px] sm:w-[480px] sm:h-[480px] rounded-full bg-white/45 blur-3xl pointer-events-none transition-transform duration-1000 ease-out ${
+          phase === 'enter' ? 'scale-75 opacity-40' : 'scale-105 opacity-90'
         }`}
       />
 
@@ -116,25 +121,21 @@ export const AppIntroAnimation: React.FC = () => {
           e.stopPropagation();
           handleSkip();
         }}
-        className="absolute top-4 right-4 z-10 px-3 py-1 text-xs font-semibold text-brand-muted/80 hover:text-brand-dark bg-white/70 hover:bg-white rounded-full border border-brand-border/60 transition-all shadow-2xs"
+        className="absolute top-4 right-4 z-10 px-3 py-1 text-xs font-bold text-brand-dark bg-white/85 hover:bg-white rounded-full border border-black/10 transition-all shadow-xs"
         aria-label="Skip intro animation"
       >
         Skip ✕
       </button>
 
-      {/* Main Centered Content */}
+      {/* Main Centered Blinkit-Style Content */}
       <div className="relative z-10 flex flex-col items-center justify-center p-6 text-center max-w-sm mx-auto">
-        {/* Stage 2: Logo Icon Reveal */}
-        <div 
+        {/* Bouncing Brand Emblem */}
+        <div
           className={`relative transition-all duration-500 ease-out ${
-            phase === 'enter' ? 'opacity-0 scale-90 translate-y-3' : 'opacity-100 scale-100 translate-y-0'
+            phase === 'enter' ? 'opacity-0 scale-75 translate-y-4' : 'opacity-100 scale-100 translate-y-0'
           }`}
         >
-          {/* Subtle pulsating halo ring */}
-          <div className="absolute -inset-2.5 rounded-3xl bg-brand-green/15 blur-md animate-pulse pointer-events-none" />
-
-          {/* Official Brand Emblem */}
-          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white/95 flex items-center justify-center shadow-xl shadow-brand-green/20 relative border border-brand-green/30 p-2 overflow-hidden">
+          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white flex items-center justify-center shadow-2xl border-2 border-brand-green/35 p-2 overflow-hidden blinkit-bounce-bag">
             <img
               src="/brand/logo.png"
               alt="Gaon Ki Sugandh"
@@ -143,43 +144,38 @@ export const AppIntroAnimation: React.FC = () => {
           </div>
         </div>
 
-        {/* Brand Typography */}
-        <div 
-          className={`text-center mt-4 transition-all duration-500 delay-100 ease-out ${
+        {/* Bold Brand Wordmark */}
+        <div
+          className={`text-center mt-5 transition-all duration-400 delay-75 ease-out ${
             phase === 'enter' ? 'opacity-0 translate-y-2' : 'opacity-100 translate-y-0'
           }`}
         >
-          <div className="flex items-center justify-center gap-1.5 sm:gap-2">
-            <span className="text-2xl sm:text-3xl font-black tracking-tight text-brand-green leading-none">
-              Gaon Ki
-            </span>
-            <span className="text-2xl sm:text-3xl font-black tracking-tight text-brand-dark leading-none">
-              Sugandh
+          <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 py-1.5 rounded-2xl bg-brand-green text-white shadow-md">
+            <span className="text-xl sm:text-2xl font-black tracking-tight leading-none">
+              Gaon Ki Sugandh
             </span>
           </div>
-          <p className="text-xs sm:text-sm font-semibold text-brand-muted tracking-wide mt-1.5">
-            शुद्धता हर घर तक
+          <p className="text-xs sm:text-sm font-black text-brand-dark tracking-tight mt-2.5">
+            Milawat Ke Khilaf Jang
+          </p>
+          <p className="text-[11px] font-bold text-brand-dark/80 mt-0.5">
+            Jaivik Apnao, Jeevan Bachao
           </p>
         </div>
 
-        {/* Stage 3: Premium Organic Motion Detail (Purity Accent Line) */}
-        <div className="w-28 sm:w-36 h-[2px] mx-auto mt-3 overflow-hidden rounded-full">
-          <div 
-            className={`w-full h-full bg-gradient-to-r from-transparent via-brand-green to-transparent transition-transform duration-600 ease-out ${
-              phase === 'accent' || phase === 'exit' ? 'scale-x-100' : 'scale-x-0'
-            }`} 
-          />
-        </div>
-
-        {/* Supporting Organic Trust Badge */}
-        <div 
-          className={`mt-3 transition-all duration-500 delay-200 ease-out flex items-center justify-center ${
-            phase === 'accent' || phase === 'exit' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+        {/* Blinkit Bouncing Dots Loader Pill */}
+        <div
+          className={`mt-5 transition-all duration-400 delay-150 ease-out flex items-center justify-center ${
+            phase === 'enter' ? 'opacity-0 translate-y-2' : 'opacity-100 translate-y-0'
           }`}
         >
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/90 text-brand-greenDark text-[11px] font-bold rounded-full border border-brand-green/25 shadow-2xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-brand-green animate-pulse" />
-            <span>Milawat Ke Khilaf Jang • Jaivik Apnao, Jeevan Bachao</span>
+          <span className="inline-flex items-center gap-2 px-4 py-1.5 bg-white/95 text-brand-dark text-[11px] font-extrabold rounded-full shadow-sm border border-brand-green/20">
+            <span>Loading fresh pantry staples</span>
+            <span className="flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-brand-green blinkit-dot-1" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand-green blinkit-dot-2" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand-green blinkit-dot-3" />
+            </span>
           </span>
         </div>
       </div>

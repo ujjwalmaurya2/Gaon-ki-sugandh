@@ -2,9 +2,11 @@ import React from 'react';
 import { useStore } from '../../context/StoreContext';
 import { CATEGORIES } from '../../data/mockData';
 import { BRAND_CONTACT, BRAND_SLOGANS, getWhatsAppUrl } from '../../data/brandInfo';
+import { triggerSectionTransition } from '../common/BlinkitLoaders';
 import { Phone, Mail, MapPin, ShieldCheck, MessageCircle, ExternalLink } from 'lucide-react';
 
-function scrollToSection(id: string) {
+function scrollToSection(id: string, label?: string) {
+  if (label) triggerSectionTransition(label);
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

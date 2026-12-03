@@ -9,6 +9,7 @@ import {
   type PamphletCategoryItem,
 } from '../../data/brandInfo';
 import { AnimatedCategoryIcon } from './AnimatedCategoryIcons';
+import { triggerSectionTransition } from '../common/BlinkitLoaders';
 import {
   ArrowRight,
   CheckCircle2,
@@ -25,6 +26,14 @@ import {
 } from 'lucide-react';
 
 function scrollToElement(id: string) {
+  const labels: Record<string, string> = {
+    'products-grid-section': 'Loading products...',
+    'contact-section': 'Opening Civil Lines Store...',
+    'oils-guide': 'Opening Edible Oils Guide...',
+    'jaggery-guide': 'Opening Desi Gud Guide...',
+    'about-us': 'Opening About Us...',
+  };
+  triggerSectionTransition(labels[id] || 'Loading section...');
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

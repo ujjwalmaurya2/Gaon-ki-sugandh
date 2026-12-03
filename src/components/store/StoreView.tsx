@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { HeroBanner } from './HeroBanner';
 import { CategoryScroll } from './CategoryScroll';
 import { FeaturedProductCarousel } from './FeaturedProductCarousel';
 import { StoreOffersSection } from './StoreOffersSection';
 import { ProductCard } from './ProductCard';
+import { BlinkitProductGridSkeleton, triggerSectionTransition } from '../common/BlinkitLoaders';
 import { TrustSection } from './TrustSection';
 import {
   CoreCategoriesGuideSection,
@@ -38,6 +39,29 @@ export const StoreView: React.FC = () => {
 
   const [sortBy, setSortBy] = useState<'popularity' | 'price-asc' | 'price-desc'>('popularity');
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [isSectionLoading, setIsSectionLoading] = useState(false);
+  const prevNavRef = useRef({ selectedCategory, activeOfferFilter });
+
+  useEffect(() => {
+    const prev = prevNavRef.current;
+    if (prev.selectedCategory === selectedCategory && prev.activeOfferFilter === activeOfferFilter) {
+      return;
+    }
+    prevNavRef.current = { selectedCategory, activeOfferFilter };
+
+    const catName =
+      selectedCategory === 'all'
+        ? 'All Products'
+        : CATEGORIES.find((c) => c.id === selectedCategory)?.name ?? 'Category';
+    triggerSectionTransition(`Loading ${catName}...`);
+
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    setIsSectionLoading(true);
+    const t = setTimeout(() => setIsSectionLoading(false), 260);
+    return () => clearTimeout(t);
+  }, [selectedCategory, activeOfferFilter]);
 
   // Active Offer Details
   const activeOffer = useMemo(() => {
@@ -265,7 +289,9 @@ export const StoreView: React.FC = () => {
 
       {/* 5. Products Grid */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 w-full flex-1">
-        {filteredProducts.length === 0 ? (
+        {isSectionLoading ? (
+          <BlinkitProductGridSkeleton count={6} />
+        ) : filteredProducts.length === 0 ? (
           <div className="py-16 text-center space-y-3 bg-white rounded-3xl border border-brand-border p-6 max-w-md mx-auto my-6 shadow-xs">
             <div className="w-16 h-16 mx-auto rounded-full bg-brand-yellowPale flex items-center justify-center text-brand-dark">
               <Search className="w-8 h-8 text-brand-muted" />
@@ -286,7 +312,10 @@ export const StoreView: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-4">
+          <div
+            key={`${selectedCategory}-${activeOfferFilter ?? 'none'}`}
+            className="grid grid-cols-2 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-4 blinkit-card-reveal"
+          >
             {filteredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

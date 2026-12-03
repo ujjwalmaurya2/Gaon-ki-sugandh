@@ -12,6 +12,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { MobileCategoryScroll } from '../store/CategoryScroll';
+import { triggerSectionTransition } from './BlinkitLoaders';
 import { BRAND_CONTACT, BRAND_SLOGANS, getWhatsAppUrl } from '../../data/brandInfo';
 
 export const Header: React.FC = () => {
@@ -145,21 +146,30 @@ export const Header: React.FC = () => {
             <nav aria-label="Quick section links" className="hidden xl:flex items-center gap-1 mr-1">
               <button
                 type="button"
-                onClick={() => document.getElementById('oils-guide')?.scrollIntoView({ behavior: 'smooth' })}
+                onClick={() => {
+                  triggerSectionTransition('Opening Oils & Gud Guide...');
+                  document.getElementById('oils-guide')?.scrollIntoView({ behavior: 'smooth' });
+                }}
                 className="px-2.5 py-1.5 text-xs font-bold text-brand-muted hover:text-brand-green hover:bg-brand-bg rounded-lg transition-colors"
               >
                 Oils &amp; Gud Guide
               </button>
               <button
                 type="button"
-                onClick={() => document.getElementById('about-us')?.scrollIntoView({ behavior: 'smooth' })}
+                onClick={() => {
+                  triggerSectionTransition('Opening About Gaon Ki Sugandh...');
+                  document.getElementById('about-us')?.scrollIntoView({ behavior: 'smooth' });
+                }}
                 className="px-2.5 py-1.5 text-xs font-bold text-brand-muted hover:text-brand-green hover:bg-brand-bg rounded-lg transition-colors"
               >
                 About
               </button>
               <button
                 type="button"
-                onClick={() => document.getElementById('contact-section')?.scrollIntoView({ behavior: 'smooth' })}
+                onClick={() => {
+                  triggerSectionTransition('Opening Civil Lines Store...');
+                  document.getElementById('contact-section')?.scrollIntoView({ behavior: 'smooth' });
+                }}
                 className="px-2.5 py-1.5 text-xs font-bold text-brand-muted hover:text-brand-green hover:bg-brand-bg rounded-lg transition-colors"
               >
                 Visit Store
