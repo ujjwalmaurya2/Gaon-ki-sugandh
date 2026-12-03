@@ -1550,7 +1550,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 25,
-    "image": "/products/placeholder.svg",
+    "image": "/products/sriram-rice.webp",
     "variants": [
       {
         "id": "4c58ce3f-c295-4ff8-888d-4a43b24fedf5",
@@ -1923,7 +1923,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 31,
-    "image": "/products/placeholder.svg",
+    "image": "/products/sattu-aata.webp",
     "variants": [
       {
         "id": "3da8c4f0-c149-4113-8e76-b1a749bc0444",
@@ -1966,7 +1966,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 32,
-    "image": "/products/placeholder.svg",
+    "image": "/products/besan.webp",
     "variants": [
       {
         "id": "82ca0e52-31a8-4b9b-8a73-21c4b142e635",
@@ -2009,7 +2009,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 33,
-    "image": "/products/placeholder.svg",
+    "image": "/products/chana-aata.webp",
     "variants": [
       {
         "id": "d65ec78d-c9b4-4a43-8b71-c3fd2490d976",
@@ -2052,7 +2052,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 34,
-    "image": "/products/placeholder.svg",
+    "image": "/products/ragi.webp",
     "variants": [
       {
         "id": "87bafe41-07a8-45d1-8850-1186169ea077",
@@ -2095,7 +2095,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 35,
-    "image": "/products/placeholder.svg",
+    "image": "/products/jwar.webp",
     "variants": [
       {
         "id": "c68c4dd1-0a2f-4e30-8ef4-9a24ce3efcf1",
@@ -2138,7 +2138,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 36,
-    "image": "/products/placeholder.svg",
+    "image": "/products/bajra.webp",
     "variants": [
       {
         "id": "8f4dbdc2-7489-4ada-8ccc-f62bc04c11b4",
@@ -2181,7 +2181,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 37,
-    "image": "/products/placeholder.svg",
+    "image": "/products/multigrain-aata.webp",
     "variants": [
       {
         "id": "06d51dd2-b340-4679-8047-33c93222698a",
@@ -2248,7 +2248,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 38,
-    "image": "/products/placeholder.svg",
+    "image": "/products/jau-barley.webp",
     "variants": [
       {
         "id": "a47f5c64-2dd8-4d81-8bdd-896d36dce9a3",
@@ -2291,7 +2291,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 39,
-    "image": "/products/placeholder.svg",
+    "image": "/products/makka-maize.webp",
     "variants": [
       {
         "id": "1d70e83c-0114-4d67-8361-2f1ced1ec96b",
@@ -2333,7 +2333,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 40,
-    "image": "/products/placeholder.svg",
+    "image": "/products/sirohi-sharbati-wheat-aata.webp",
     "variants": [
       {
         "id": "b63fea4c-bb74-46a9-8be2-6913b874271f",
@@ -2399,7 +2399,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 41,
-    "image": "/products/placeholder.svg",
+    "image": "/products/k68-wheat-aata.webp",
     "variants": [
       {
         "id": "105bf38c-21d4-486f-8583-20d675084681",
@@ -2466,7 +2466,7 @@ export const PREVIEW_PRODUCTS: Product[] = [
     "isAvailable": true,
     "lowStockThreshold": 8,
     "sortOrder": 42,
-    "image": "/products/placeholder.svg",
+    "image": "/products/hathras-hing-10g.webp",
     "variants": [
       {
         "id": "4288bf38-8fba-4d68-8ee3-8f3a8ea1a0c5",
