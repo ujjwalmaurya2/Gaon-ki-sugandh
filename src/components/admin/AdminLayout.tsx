@@ -12,6 +12,7 @@ import { OffersTab } from './OffersTab';
 import { ReportsTab } from './ReportsTab';
 import { TeamTab } from './TeamTab';
 import { PushNotificationsTab } from './PushNotificationsTab';
+import { BarcodesTab } from './BarcodesTab';
 import { SignInPanel } from '../common/SignInModal';
 import { 
   LayoutDashboard, 
@@ -38,6 +39,7 @@ export const AdminLayout: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [barcodeCandidate,setBarcodeCandidate]=useState('');
 
   // Count low stock for badge
   const lowStockCount = products.reduce((count, p) => {
@@ -85,6 +87,7 @@ export const AdminLayout: React.FC = () => {
     { id: 'reports', label: 'Sales Reports', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'team', label: 'Team & Audit', icon: <Users className="w-4 h-4" /> },
     { id: 'push', label: 'Push Notifications', icon: <MessageSquare className="w-4 h-4" /> },
+    { id: 'barcodes', label: 'Barcodes & Labels', icon: <Tag className="w-4 h-4" /> },
     { id: 'settings', label: 'Store Settings', icon: <Settings className="w-4 h-4" /> },
   ].filter((item) => isOwner || item.staff);  // UI convenience only; the database enforces every permission
 
@@ -269,7 +272,7 @@ export const AdminLayout: React.FC = () => {
         {/* Active Tab View */}
         <main className="flex-1 min-w-0">
           {activeTab === 'dashboard' && <DashboardTab onNavigate={(tab) => setActiveTab(tab)} />}
-          {activeTab === 'pos' && <PosTab />}
+          <div hidden={activeTab !== 'pos'}><PosTab active={activeTab === 'pos'} onAssignBarcode={isOwner?(code=>{setBarcodeCandidate(code);setActiveTab('barcodes');}):undefined} /></div>
           {activeTab === 'orders' && <OrdersTab />}
           {activeTab === 'offers' && isOwner && <OffersTab />}
           {activeTab === 'products' && <ProductsTab />}
@@ -280,6 +283,7 @@ export const AdminLayout: React.FC = () => {
           {activeTab === 'reports' && isOwner && <ReportsTab />}
           {activeTab === 'team' && isOwner && <TeamTab />}
           {activeTab === 'push' && isOwner && <PushNotificationsTab />}
+          {activeTab === 'barcodes' && isOwner && <BarcodesTab candidate={barcodeCandidate} />}
         </main>
       </div>
     </div>

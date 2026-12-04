@@ -48,6 +48,8 @@ const PRODUCT_SELECT = `id, slug, category_id, name, hindi_name, description, lo
 const isMissingColumnError = (err: { code?: string; message?: string } | null | undefined) =>
   Boolean(err && (err.code === '42703' || err.code === 'PGRST204' || /does not exist|schema cache/i.test(err.message ?? '')));
 
+const PRODUCT_SELECT_BARCODES = PRODUCT_SELECT.replace('product_variants(id,', 'product_variants(id, barcode_value, barcode_format, barcode_generated_at,');
+
 function mapProduct(r: any): Product {
   const variants: ProductVariant[] = [...(r.product_variants ?? [])]
     .sort((a, b) => a.sort_order - b.sort_order)
@@ -56,6 +58,8 @@ function mapProduct(r: any): Product {
       const discount = mrp > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0;
       return {
         id: v.id, name: v.name, sku: v.sku, sellingPrice: price, mrp,
+        barcodeValue: v.barcode_value ?? undefined, barcodeFormat: v.barcode_format ?? undefined,
+        barcodeGeneratedAt: v.barcode_generated_at ?? undefined,
         stock: Math.max(0, v.stock_on_hand - v.stock_reserved),   // what can be sold right now
         onHand: v.stock_on_hand, reserved: v.stock_reserved, isActive: v.is_active,
         lowStockThreshold: v.low_stock_threshold,
@@ -88,7 +92,9 @@ function mapProduct(r: any): Product {
 
 // RLS decides what comes back: customers get published items, staff also get drafts.
 export async function fetchProducts(db = requireSupabase()): Promise<Product[]> {
-  const primary = await db.from('products').select(PRODUCT_SELECT).order('sort_order').order('name');
+  const withBarcodes = await db.from('products').select(PRODUCT_SELECT_BARCODES).order('sort_order').order('name');
+  const primary = isMissingColumnError(withBarcodes.error)
+    ? await db.from('products').select(PRODUCT_SELECT).order('sort_order').order('name') : withBarcodes;
   if (!primary.error) return (primary.data ?? []).map(mapProduct);
   if (isMissingColumnError(primary.error)) {
     const legacy = await db.from('products').select(PRODUCT_SELECT_LEGACY).order('sort_order').order('name');

@@ -1,0 +1,138 @@
+.gks-label-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  background: #eef2ec;
+  overflow: auto;
+  padding: 20px;
+  color: #173b25;
+}
+.gks-label-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  max-width: 900px;
+  margin: auto auto 16px;
+}
+.gks-label-toolbar h2 {
+  font-weight: 800;
+  font-size: 20px;
+}
+.gks-label-toolbar p,
+.gks-label-help {
+  font-size: 12px;
+}
+.gks-label-toolbar button {
+  border: 1px solid #b9cdbb;
+  border-radius: 10px;
+  background: white;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.gks-label-toolbar button:last-child {
+  background: #0c831f;
+  color: #fff;
+}
+.gks-label-toolbar button:disabled {
+  opacity: 0.4;
+}
+.gks-label-help {
+  text-align: center;
+  margin-bottom: 14px;
+}
+.gks-label-sheet {
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  background: white;
+  padding: 10mm;
+  display: grid;
+  gap: 2mm;
+  align-content: start;
+  margin: 0 auto 18px;
+  box-shadow: 0 2px 16px #1232;
+  overflow: hidden;
+}
+.gks-barcode-label {
+  box-sizing: border-box;
+  padding: 2mm 4mm;
+  border: 1px dashed #ddd;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  color: black;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  break-inside: avoid;
+}
+.gks-barcode-label strong {
+  font-size: 10px;
+  line-height: 1.15;
+  max-height: 6mm;
+  overflow: hidden;
+}
+.gks-barcode-label > span {
+  font-size: 9px;
+  margin-bottom: 1mm;
+}
+.gks-barcode-svg {
+  display: block;
+  width: 100%;
+  height: 15mm;
+  flex-shrink: 0;
+  background: #fff;
+}
+.gks-barcode-label code {
+  font: 10px monospace;
+  margin-top: 1mm;
+  white-space: nowrap;
+}
+.gks-barcode-label small {
+  font-size: 8px;
+  line-height: 1.2;
+}
+.gks-label-preview > p[role='alert'] {
+  background: #fff2c9;
+  color: #7a3300;
+  padding: 12px;
+  margin-bottom: 15px;
+}
+@media print {
+  @page gks-labels {
+    size: A4;
+    margin: 0;
+  }
+  body:has(.gks-label-preview) > *:not(.gks-label-preview) {
+    display: none !important;
+  }
+  .gks-label-preview {
+    position: static;
+    overflow: visible;
+    background: white;
+    padding: 0;
+  }
+  .gks-label-toolbar,
+  .gks-label-help,
+  .gks-label-preview > p {
+    display: none !important;
+  }
+  .gks-label-sheet {
+    page: gks-labels;
+    box-shadow: none;
+    margin: 0;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .gks-label-sheet:last-child {
+    break-after: auto;
+  }
+  .gks-barcode-label {
+    border-color: transparent;
+  }
+}

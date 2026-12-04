@@ -786,6 +786,7 @@ export const ProductsTab: React.FC = () => {
 
                     return (
                       <div key={v.id || idx} className="bg-white p-3 rounded-xl border border-brand-border space-y-2.5 shadow-2xs">
+                        <p className="text-[10px] text-brand-muted">CODE128: <code>{v.barcodeValue||'Automatically assigned when this pack is saved'}</code> · Manage replacements and printing in Barcodes & Labels.</p>
                         <div className="grid grid-cols-12 gap-2 items-center">
                           {/* Size */}
                           <div className="col-span-3">

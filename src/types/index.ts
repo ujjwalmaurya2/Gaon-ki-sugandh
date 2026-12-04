@@ -20,6 +20,9 @@ export interface ProductVariant {
   id: string;
   name: string; // e.g. "500 ml", "1 Litre", "500 g", "1 kg"
   sku: string;
+  barcodeValue?: string;
+  barcodeFormat?: 'CODE128';
+  barcodeGeneratedAt?: string;
   sellingPrice: number;
   mrp: number;
   stock: number;
@@ -189,6 +192,7 @@ export interface StoreSettings {
 }
 
 export interface OfflineSaleItem {
+  sku?: string;
   productId: string;
   productName: string;
   variantId: string;

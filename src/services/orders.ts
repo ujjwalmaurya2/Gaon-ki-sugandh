@@ -73,6 +73,7 @@ function mapSale(r: any): OfflineSale {
       productId: it.product_id, productName: it.product_name, variantId: it.variant_id, variantName: it.variant_name,
       sellingPrice: toRupees(it.unit_price_paise), unitPrice: toRupees(it.unit_price_paise),
       totalPrice: toRupees(it.line_total_paise), mrp: toRupees(it.unit_mrp_paise), quantity: it.quantity,
+      sku: it.sku,
     })),
     subtotal: toRupees(r.subtotal_paise), discount: 0, totalAmount: toRupees(r.total_paise),
     paymentMethod: PROVIDER[pay?.provider] ?? 'Cash',
@@ -107,17 +108,26 @@ export async function updateOrderStatus(dbId: string, status: OrderStatus, note?
 }
 
 export type PosMethod = 'cash' | 'offline_upi' | 'offline_card';
+export interface PosQuote {total_paise:number;mrp_total_paise:number;subtotal_paise:number;lines:{product_id:string;variant_id:string;product_name:string;variant_name:string;sku:string;quantity:number;unit_price_paise:number;unit_mrp_paise:number;line_total_paise:number}[]}
+export async function quotePosSale(items:{variant_id:string;quantity:number}[]):Promise<PosQuote> {
+  const {data,error}=await requireSupabase().rpc('quote_pos_sale',{p_items:items});if(error)fail(error);return data;
+}
+export async function recoverPosSale(key:string):Promise<OfflineSale|null> {
+  const {data,error}=await requireSupabase().rpc('pos_receipt_for_key',{p_key:key});if(error)fail(error);return data?mapSale(data):null;
+}
 export async function createPosSale(input: {
   items: { variant_id: string; quantity: number }[]; method: PosMethod; reference?: string;
-  customerName?: string; customerPhone?: string; note?: string; idempotencyKey: string;
-}): Promise<{ order_id: string; order_number: string; total_paise: number }> {
-  const { data, error } = await requireSupabase().rpc('create_pos_sale', {
+  customerName?: string; customerPhone?: string; note?: string; idempotencyKey: string; expectedTotalPaise:number;
+}): Promise<OfflineSale> {
+  if(!navigator.onLine)throw new BackendError('Reconnect before recording a sale. Nothing has been submitted.');
+  const { data, error } = await requireSupabase().rpc('create_barcode_pos_sale', {
     p_items: input.items, p_payment_method: input.method, p_reference: input.reference || null,
     p_customer_name: input.customerName || null, p_customer_phone: input.customerPhone || null,
     p_note: input.note || null, p_idempotency_key: input.idempotencyKey,
+    p_expected_total_paise:input.expectedTotalPaise,
   });
   if (error) fail(error);
-  return data;
+  return mapSale(data.receipt);
 }
 
 // ---------------------------------------------------------------------------

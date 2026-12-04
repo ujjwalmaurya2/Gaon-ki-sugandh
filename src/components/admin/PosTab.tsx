@@ -1,36 +1,53 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '../../context/StoreContext';
 import { Product, ProductVariant, OfflineSale, OfflineSaleItem, StoreSettings } from '../../types';
 import { CATEGORIES } from '../../data/mockData';
-import { createPosSale, newKey, type PosMethod } from '../../services/orders';
+import {
+  createPosSale,
+  quotePosSale,
+  recoverPosSale,
+  newKey,
+  type PosMethod,
+  type PosQuote,
+} from '../../services/orders';
+import { lookupPosBarcode } from '../../services/barcodes';
+import { addPosItem, changePosQty, posSubtotal } from '../../pos/cart';
+import { readPendingBill, savePendingBill, clearPendingBill } from '../../pos/pendingBill';
+import { PosScanner } from './PosScanner';
+import './PosReceipt.css';
 import {
   Search,
   Plus,
   Minus,
   Trash2,
-  QrCode,
   Receipt,
   CheckCircle2,
   Printer,
   ArrowRight,
-  Clock,
   User,
   Phone,
-  FileText,
   IndianRupee,
   ShoppingBag,
   X,
-  Copy,
-  Check,
   RotateCcw,
-  Sparkles,
   ShieldCheck,
   TrendingUp,
-  Tag
 } from 'lucide-react';
 
-export const PosTab: React.FC = () => {
-  const { products, offlineSales, settings, showToast, refreshOrders, refreshCatalogue, cancelOrder, isOwner } = useStore();
+export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: string) => void }> = ({
+  active = true,
+  onAssignBarcode,
+}) => {
+  const {
+    products,
+    offlineSales,
+    settings,
+    showToast,
+    refreshOrders,
+    refreshCatalogue,
+    cancelOrder,
+  } = useStore();
 
   // Active view: terminal or history
   const [activeSubTab, setActiveSubTab] = useState<'terminal' | 'history'>('terminal');
@@ -41,6 +58,27 @@ export const PosTab: React.FC = () => {
 
   // Current POS Cart
   const [posCart, setPosCart] = useState<OfflineSaleItem[]>([]);
+  const cartRef = useRef<OfflineSaleItem[]>([]);
+  const [pending, setPending] = useState(readPendingBill);
+  const [quote, setQuote] = useState<PosQuote | null>(null);
+  const [isQuoting, setIsQuoting] = useState(false);
+  const quotingRef = useRef(false),
+    recordingRef = useRef(false);
+  const [online, setOnline] = useState(navigator.onLine);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
 
   // Customer details
   const [customerName, setCustomerName] = useState('');
@@ -51,14 +89,18 @@ export const PosTab: React.FC = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isPaymentSuccess, setIsPaymentSuccess] = useState(false);
   const [completedSale, setCompletedSale] = useState<OfflineSale | null>(null);
-  const [payMethod, setPayMethod] = useState<PosMethod>('cash');
+  const [payMethod, setPayMethod] = useState<PosMethod>(pending?.method ?? 'cash');
   const [payReference, setPayReference] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   // One idempotency key per bill: a retried "Record sale" can never deduct stock twice.
-  const [billKey, setBillKey] = useState(() => newKey());
+  const [billKey, setBillKey] = useState(() => pending?.key ?? newKey());
 
   // Receipt Modal State (for viewing historical or just completed receipt)
   const [receiptToView, setReceiptToView] = useState<OfflineSale | null>(null);
+  const paymentOpenRef = useRef(false);
+  useEffect(() => {
+    paymentOpenRef.current = isPaymentModalOpen || !!receiptToView || !!pending;
+  }, [isPaymentModalOpen, receiptToView, pending]);
 
   // Filter products for POS terminal
   const filteredProducts = useMemo(() => {
@@ -70,176 +112,251 @@ export const PosTab: React.FC = () => {
         p.name.toLowerCase().includes(q) ||
         (p.hindiName && p.hindiName.toLowerCase().includes(q)) ||
         p.category.toLowerCase().includes(q) ||
-        p.variants.some((v) => v.sku.toLowerCase().includes(q));
+        p.variants.some(
+          (v) =>
+            v.sku.toLowerCase().includes(q) || (v.barcodeValue || '').toLowerCase().includes(q),
+        );
       return matchCat && matchSearch && p.isAvailable;
     });
   }, [products, selectedCategory, searchQuery]);
 
   // POS Cart Calculations
   const cartSubtotal = useMemo(() => {
-    return posCart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+    return posSubtotal(posCart);
   }, [posCart]);
 
   const cartItemsCount = useMemo(() => {
     return posCart.reduce((sum, item) => sum + item.quantity, 0);
   }, [posCart]);
 
-  // Cart operations
-  const addToPosCart = (product: Product, variant: ProductVariant) => {
-    if (variant.stock <= 0) {
-      showToast(`${product.name} (${variant.name}) is out of stock!`, 'warning');
-      return;
-    }
-
-    setPosCart((prev) => {
-      const existingIndex = prev.findIndex(
-        (item) => item.productId === product.id && item.variantId === variant.id
+  const commitCart = (items: OfflineSaleItem[]) => {
+    cartRef.current = items;
+    setPosCart(items);
+    setQuote(null);
+  };
+  const canEdit = () => {
+    if (recordingRef.current || quotingRef.current || pending) {
+      showToast(
+        'Resolve the pending bill before changing its items. Retry uses the same bill key.',
+        'warning',
       );
-
-      if (existingIndex >= 0) {
-        const existing = prev[existingIndex];
-        if (existing.quantity >= variant.stock) {
-          showToast(`Only ${variant.stock} units available in stock`, 'warning');
-          return prev;
-        }
-        const updated = [...prev];
-        const newQty = existing.quantity + 1;
-        updated[existingIndex] = {
-          ...existing,
-          quantity: newQty,
-          totalPrice: newQty * existing.unitPrice,
-        };
-        return updated;
-      }
-
-      const newItem: OfflineSaleItem = {
-        productId: product.id,
-        variantId: variant.id,
-        productName: product.name,
-        variantName: variant.name,
-        sellingPrice: variant.sellingPrice,
-        unitPrice: variant.sellingPrice,
-        totalPrice: variant.sellingPrice,
-        mrp: variant.mrp,
-        quantity: 1,
-        image: product.image,
-        category: product.category,
-      };
-      return [...prev, newItem];
-    });
-
-    showToast(`Added ${product.name} (${variant.name})`, 'info');
+      return false;
+    }
+    return true;
   };
-
-  const updatePosQty = (productId: string, variantId: string, delta: number) => {
-    setPosCart((prev) => {
-      return prev
-        .map((item) => {
-          if (item.productId === productId && item.variantId === variantId) {
-            const product = products.find((p) => p.id === productId);
-            const variant = product?.variants.find((v) => v.id === variantId);
-            const maxStock = variant ? variant.stock : 999;
-
-            const nextQty = item.quantity + delta;
-            if (nextQty > maxStock) {
-              showToast(`Cannot exceed available stock of ${maxStock}`, 'warning');
-              return item;
-            }
-            if (nextQty <= 0) return null;
-            return {
-              ...item,
-              quantity: nextQty,
-              totalPrice: nextQty * item.unitPrice,
-            };
-          }
-          return item;
-        })
-        .filter(Boolean) as OfflineSaleItem[];
-    });
+  const addToPosCart = (product: Product, variant: ProductVariant) => {
+    if (!canEdit()) return;
+    try {
+      commitCart(addPosItem(cartRef.current, product, variant));
+      showToast(`Added ${product.name} (${variant.name})`, 'info');
+    } catch (e) {
+      showToast((e as Error).message, 'warning');
+    }
   };
-
-  const removePosItem = (productId: string, variantId: string) => {
-    setPosCart((prev) =>
-      prev.filter((item) => !(item.productId === productId && item.variantId === variantId))
-    );
+  const updatePosQty = (_productId: string, variantId: string, delta: number) => {
+    if (!canEdit()) return;
+    try {
+      commitCart(changePosQty(cartRef.current, variantId, delta, products));
+    } catch (e) {
+      showToast((e as Error).message, 'warning');
+    }
   };
-
-  const clearPosCart = () => {
-    setPosCart([]);
+  const removePosItem = (_productId: string, variantId: string) => {
+    if (canEdit()) commitCart(cartRef.current.filter((i) => i.variantId !== variantId));
+  };
+  const clearPosCart = (force = false) => {
+    if (!force && !canEdit()) return;
+    commitCart([]);
     setCustomerName('');
     setCustomerPhone('');
     setCustomerNotes('');
   };
-
-  // Open the payment recording modal
-  const handleProceedToPayment = () => {
-    if (posCart.length === 0) {
-      showToast('Please add items to the bill first', 'warning');
-      return;
-    }
-    setIsPaymentSuccess(false);
-    setCompletedSale(null);
+  const finishSale = (sale: OfflineSale) => {
+    paymentOpenRef.current = true;
+    setCompletedSale(sale);
+    setIsPaymentSuccess(true);
     setIsPaymentModalOpen(true);
+    try {
+      clearPendingBill();
+    } catch {
+      /* A confirmed receipt is still valid if storage is unavailable. */
+    }
+    setPending(null);
+    clearPosCart(true);
+    setPayReference('');
+    setBillKey(newKey());
+    showToast(`Bill #${sale.id} recorded`, 'success');
+    void refreshOrders();
+    void refreshCatalogue();
   };
-
-  const methodLabel: Record<PosMethod, string> = { cash: 'Cash', offline_upi: 'Offline UPI', offline_card: 'Offline Card' };
-
-  // Records a payment the staff member has already collected at the counter.
-  const handleRecordSale = async () => {
-    if (payMethod !== 'cash' && !payReference.trim()) {
-      showToast('Enter the UPI / card transaction reference', 'warning');
+  useEffect(() => {
+    if (!pending || cartRef.current.length) return;
+    const restored = pending.items.map((item) => {
+      const p = products.find((p) => p.variants.some((v) => v.id === item.variant_id)),
+        v = p?.variants.find((v) => v.id === item.variant_id);
+      return {
+        productId: p?.id || '',
+        variantId: item.variant_id,
+        productName: p?.name || 'Saved pack — check server receipt',
+        variantName: v?.name || '',
+        sku: v?.sku,
+        unitPrice: v?.sellingPrice || 0,
+        sellingPrice: v?.sellingPrice || 0,
+        mrp: v?.mrp || 0,
+        quantity: item.quantity,
+        totalPrice: (v?.sellingPrice || 0) * item.quantity,
+        image: p?.image,
+      };
+    });
+    cartRef.current = restored;
+    setPosCart(restored);
+  }, [pending, products]);
+  const handleScan = async (code: string) => {
+    if (
+      recordingRef.current ||
+      quotingRef.current ||
+      pending ||
+      isPaymentModalOpen ||
+      receiptToView
+    )
+      throw new Error('Finish the current payment before scanning.');
+    const { product, variant } = await lookupPosBarcode(code, products);
+    if (!activeRef.current || recordingRef.current || quotingRef.current || paymentOpenRef.current)
+      throw new Error('POS is paused. Scan this pack again after returning to the bill.');
+    commitCart(addPosItem(cartRef.current, product, variant));
+    showToast(`Added ${product.name} · ${variant.name}`, 'success');
+  };
+  const handleProceedToPayment = async () => {
+    if (quotingRef.current || recordingRef.current) return;
+    if (!navigator.onLine) {
+      showToast(
+        'Reconnect to validate prices and stock before checkout. No sale has been recorded.',
+        'warning',
+      );
       return;
     }
+    quotingRef.current = true;
+    setIsQuoting(true);
+    try {
+      if (pending) {
+        const saved = await recoverPosSale(pending.key);
+        if (saved) {
+          finishSale(saved);
+          return;
+        }
+      }
+      if (!cartRef.current.length) {
+        showToast('Add items to the bill first', 'warning');
+        return;
+      }
+      const priced = await quotePosSale(
+        cartRef.current.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
+      );
+      const items = priced.lines.map((line) => ({
+        productId: line.product_id,
+        variantId: line.variant_id,
+        productName: line.product_name,
+        variantName: line.variant_name,
+        sku: line.sku,
+        unitPrice: line.unit_price_paise / 100,
+        sellingPrice: line.unit_price_paise / 100,
+        mrp: line.unit_mrp_paise / 100,
+        quantity: line.quantity,
+        totalPrice: line.line_total_paise / 100,
+        image: products.find((p) => p.id === line.product_id)?.image,
+      }));
+      cartRef.current = items;
+      setPosCart(items);
+      setQuote(priced);
+      setIsPaymentSuccess(false);
+      setCompletedSale(null);
+      paymentOpenRef.current = true;
+      setIsPaymentModalOpen(true);
+    } catch (e) {
+      showToast((e as Error).message, 'error');
+    } finally {
+      quotingRef.current = false;
+      setIsQuoting(false);
+    }
+  };
+  const handleRecordSale = async () => {
+    if (recordingRef.current || isPaymentSuccess) return;
+    if (!navigator.onLine) {
+      showToast('Reconnect before recording the sale. No offline submission is queued.', 'warning');
+      return;
+    }
+    if (!quote) {
+      showToast('Review current server prices before recording.', 'warning');
+      return;
+    }
+    if (payMethod !== 'cash' && !payReference.trim()) {
+      showToast('Enter the UPI / card reference', 'warning');
+      return;
+    }
+    recordingRef.current = true;
     setIsRecording(true);
     try {
-      const res = await createPosSale({
-        items: posCart.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
+      const savedPending = {
+        key: billKey,
+        items: cartRef.current.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
+        expectedTotalPaise: quote.total_paise,
+        method: payMethod,
+      };
+      // Only non-sensitive bill identifiers/items are kept, never customer or payment references.
+      savePendingBill(savedPending);
+      setPending(savedPending);
+      const sale = await createPosSale({
+        items: savedPending.items,
         method: payMethod,
         reference: payReference.trim(),
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         note: customerNotes.trim(),
         idempotencyKey: billKey,
+        expectedTotalPaise: quote.total_paise,
       });
-      const total = res.total_paise / 100;
-      if (Math.abs(total - cartSubtotal) > 0.001) {
-        showToast(`Price updated by server: bill total is ₹${total}`, 'warning');
-      }
-      setCompletedSale({
-        id: res.order_number, dbId: res.order_id, createdAt: new Date().toISOString(),
-        customerName: customerName.trim() || 'Walk-in Customer', customerPhone: customerPhone.trim() || undefined,
-        notes: customerNotes.trim() || undefined, items: [...posCart], subtotal: total, discount: 0, totalAmount: total,
-        paymentMethod: methodLabel[payMethod], paymentStatus: 'Paid', orderSource: 'Offline / POS',
-        referenceId: payReference.trim() || undefined,
-      });
-      setIsPaymentSuccess(true);
-      showToast(`Bill #${res.order_number} recorded`, 'success');
-      clearPosCart();
-      setPayReference('');
-      setBillKey(newKey());
-      refreshOrders();
-      refreshCatalogue();
+      finishSale(sale);
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not record the sale', 'error');
-      refreshCatalogue();
+      showToast((e as Error).message, 'error');
+      const code = (e as { code?: string }).code;
+      if (code && ['P0001', 'P0002', '22023', '42501', '23514'].includes(code)) {
+        try {
+          clearPendingBill();
+        } catch {
+          /* optional */
+        }
+        setPending(null);
+        setQuote(null);
+        setIsPaymentModalOpen(false);
+      }
+      // Ambiguous transport failures retain the same key for safe retry/recovery.
+      void refreshCatalogue();
     } finally {
+      recordingRef.current = false;
       setIsRecording(false);
     }
   };
 
   const handleReverseSale = (sale: OfflineSale) => {
-    const reason = prompt(`Reverse bill #${sale.id}? Stock goes back and the payment is marked refunded (hand the money back to the customer).\n\nReason:`, 'Customer return');
+    const reason = prompt(
+      `Reverse bill #${sale.id}? Stock goes back and the payment is marked refunded (hand the money back to the customer).\n\nReason:`,
+      'Customer return',
+    );
     if (reason !== null) cancelOrder(sale.id, reason || 'POS sale reversed');
   };
 
   // Metrics for offline sales
   const todayOfflineSales = useMemo(() => {
     const todayStr = new Date().toDateString();
-    return offlineSales.filter((s) => s.paymentStatus === 'Paid' && new Date(s.createdAt).toDateString() === todayStr);
+    return offlineSales.filter(
+      (s) => s.paymentStatus === 'Paid' && new Date(s.createdAt).toDateString() === todayStr,
+    );
   }, [offlineSales]);
 
   const totalOfflineRevenue = useMemo(() => {
-    return offlineSales.filter((s) => s.paymentStatus === 'Paid').reduce((sum, s) => sum + s.totalAmount, 0);
+    return offlineSales
+      .filter((s) => s.paymentStatus === 'Paid')
+      .reduce((sum, s) => sum + s.totalAmount, 0);
   }, [offlineSales]);
 
   const avgTicketSize = useMemo(() => {
@@ -349,16 +466,47 @@ export const PosTab: React.FC = () => {
           <div className="mt-2">
             <h3 className="text-sm font-black text-brand-dark flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Terminal Ready</span>
+              <span>{online ? 'Connected' : 'Offline — draft only'}</span>
             </h3>
             <p className="text-[11px] text-brand-muted font-medium mt-0.5">
-              Auto inventory sync enabled
+              {online
+                ? 'Stock updates only after server confirmation'
+                : 'Reconnect before recording any sale'}
             </p>
           </div>
         </div>
       </div>
 
       {/* Main Terminal View */}
+      {!online && (
+        <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs">
+          Offline: cached barcode lookup and cart drafts only. Stock and prices may be stale.
+          Payments and sales cannot be recorded.
+        </p>
+      )}
+      {pending && (
+        <p role="alert" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs">
+          A bill may already have been recorded. Items are locked to prevent a duplicate charge.{' '}
+          <button onClick={() => void handleProceedToPayment()} className="font-bold underline">
+            Check or retry the saved bill
+          </button>
+        </p>
+      )}
+      {activeSubTab === 'terminal' && (
+        <PosScanner
+          active={
+            active &&
+            !isPaymentModalOpen &&
+            !receiptToView &&
+            !isQuoting &&
+            !isRecording &&
+            !pending
+          }
+          onScan={handleScan}
+          onManual={() => searchInput.current?.focus()}
+          onAssign={onAssignBarcode}
+        />
+      )}
       {activeSubTab === 'terminal' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Column: Product Catalog & Search (7 Cols) */}
@@ -369,6 +517,7 @@ export const PosTab: React.FC = () => {
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-brand-muted absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
+                    ref={searchInput}
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -463,7 +612,7 @@ export const PosTab: React.FC = () => {
                     {product.variants.map((v) => {
                       const isOutOfStock = v.stock <= 0;
                       const inCart = posCart.find(
-                        (item) => item.productId === product.id && item.variantId === v.id
+                        (item) => item.productId === product.id && item.variantId === v.id,
                       );
 
                       return (
@@ -472,9 +621,7 @@ export const PosTab: React.FC = () => {
                           className="flex items-center justify-between text-xs bg-brand-bg p-2 rounded-xl"
                         >
                           <div>
-                            <span className="font-bold text-brand-dark text-[11px]">
-                              {v.name}
-                            </span>
+                            <span className="font-bold text-brand-dark text-[11px]">{v.name}</span>
                             <div className="flex items-baseline gap-1 mt-0.5">
                               <span className="font-black text-brand-green">₹{v.sellingPrice}</span>
                               {v.mrp > v.sellingPrice && (
@@ -540,7 +687,7 @@ export const PosTab: React.FC = () => {
 
                 {posCart.length > 0 && (
                   <button
-                    onClick={clearPosCart}
+                    onClick={() => clearPosCart()}
                     className="text-[11px] font-bold text-red-600 hover:text-red-700 flex items-center gap-1"
                   >
                     <RotateCcw className="w-3 h-3" />
@@ -599,10 +746,17 @@ export const PosTab: React.FC = () => {
                       key={`${item.productId}-${item.variantId}`}
                       className="flex items-center justify-between p-2.5 rounded-xl border border-brand-border bg-white text-xs"
                     >
+                      {item.image && (
+                        <img
+                          src={item.image}
+                          alt=""
+                          className="w-9 h-11 object-contain rounded-lg mr-2 shrink-0"
+                        />
+                      )}
                       <div className="min-w-0 flex-1 pr-2">
                         <h5 className="font-black text-brand-dark truncate">{item.productName}</h5>
                         <p className="text-[10px] text-brand-muted">
-                          {item.variantName} × ₹{item.unitPrice}
+                          {item.variantName} × ₹{item.unitPrice} · {item.sku}
                         </p>
                       </div>
 
@@ -660,6 +814,7 @@ export const PosTab: React.FC = () => {
 
                   <button
                     onClick={handleProceedToPayment}
+                    disabled={isQuoting || isRecording || !online}
                     className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
                   >
                     <IndianRupee className="w-4 h-4 text-brand-yellow shrink-0" />
@@ -745,11 +900,17 @@ export const PosTab: React.FC = () => {
                       </td>
                       <td className="py-3 px-4 font-black text-brand-dark">₹{sale.totalAmount}</td>
                       <td className="py-3 px-4">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                          sale.paymentStatus === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
-                        }`}>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            sale.paymentStatus === 'Paid'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-red-100 text-red-700'
+                          }`}
+                        >
                           <CheckCircle2 className="w-3 h-3" />
-                          <span>{sale.paymentStatus} · {sale.paymentMethod}</span>
+                          <span>
+                            {sale.paymentStatus} · {sale.paymentMethod}
+                          </span>
                         </span>
                       </td>
                       <td className="py-3 px-4">
@@ -788,13 +949,22 @@ export const PosTab: React.FC = () => {
       {/* Record counter payment */}
       {isPaymentModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white w-full max-w-md rounded-3xl border border-brand-border shadow-2xl overflow-hidden p-6 space-y-5" role="dialog" aria-modal="true" aria-labelledby="pos-pay-title">
+          <div
+            className="bg-white w-full max-w-md rounded-3xl border border-brand-border shadow-2xl overflow-hidden p-6 space-y-5"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pos-pay-title"
+          >
             {!isPaymentSuccess ? (
               <>
                 <div className="flex items-center justify-between border-b border-brand-border pb-3">
                   <div>
-                    <h4 id="pos-pay-title" className="font-black text-brand-dark text-base">Record counter payment</h4>
-                    <p className="text-[11px] text-brand-muted">Collect the money first, then record how it was paid.</p>
+                    <h4 id="pos-pay-title" className="font-black text-brand-dark text-base">
+                      Record counter payment
+                    </h4>
+                    <p className="text-[11px] text-brand-muted">
+                      Collect the money first, then record how it was paid.
+                    </p>
                   </div>
                   <button
                     onClick={() => setIsPaymentModalOpen(false)}
@@ -807,33 +977,59 @@ export const PosTab: React.FC = () => {
                 </div>
 
                 <div className="text-center bg-gradient-to-br from-emerald-50 via-brand-yellowPale to-emerald-50 p-4 rounded-2xl border border-brand-green/30">
-                  <span className="text-xs font-bold text-brand-muted uppercase">Amount to Collect</span>
-                  <div className="text-3xl font-black text-brand-dark tracking-tight mt-0.5">₹{cartSubtotal}</div>
+                  <span className="text-xs font-bold text-brand-muted uppercase">
+                    Amount to Collect
+                  </span>
+                  <div className="text-3xl font-black text-brand-dark tracking-tight mt-0.5">
+                    ₹{(quote?.total_paise ?? 0) / 100}
+                  </div>
                   <div className="text-[11px] text-brand-green font-bold mt-1">
-                    {cartItemsCount} items · final amount is confirmed by the server
+                    {cartItemsCount} items · server-confirmed review; price changes require a new
+                    review
                   </div>
                 </div>
 
-                <fieldset className="space-y-2">
-                  <legend className="text-[10px] font-bold text-brand-muted uppercase mb-1">Payment received by</legend>
+                <fieldset disabled={isRecording || !!pending} className="space-y-2">
+                  <legend className="text-[10px] font-bold text-brand-muted uppercase mb-1">
+                    Payment received by
+                  </legend>
                   {(['cash', 'offline_upi', 'offline_card'] as PosMethod[]).map((m) => (
-                    <label key={m} className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-xs font-bold ${
-                      payMethod === m ? 'border-brand-green bg-brand-greenLight/50' : 'border-brand-border'
-                    }`}>
+                    <label
+                      key={m}
+                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-xs font-bold ${
+                        payMethod === m
+                          ? 'border-brand-green bg-brand-greenLight/50'
+                          : 'border-brand-border'
+                      }`}
+                    >
                       <span>
-                        {m === 'cash' ? 'Cash' : m === 'offline_upi' ? "UPI to the store's own QR / VPA" : 'Card on the store terminal'}
+                        {m === 'cash'
+                          ? 'Cash'
+                          : m === 'offline_upi'
+                            ? "UPI to the store's own QR / VPA"
+                            : 'Card on the store terminal'}
                       </span>
-                      <input type="radio" name="pos-method" checked={payMethod === m} onChange={() => setPayMethod(m)} className="accent-brand-green" />
+                      <input
+                        type="radio"
+                        name="pos-method"
+                        checked={payMethod === m}
+                        onChange={() => setPayMethod(m)}
+                        className="accent-brand-green"
+                      />
                     </label>
                   ))}
                 </fieldset>
 
                 {payMethod !== 'cash' && (
                   <label className="block text-[10px] font-bold text-brand-muted uppercase">
-                    {payMethod === 'offline_upi' ? 'UPI transaction ID (UTR)' : 'Card terminal approval / reference no.'} *
+                    {payMethod === 'offline_upi'
+                      ? 'UPI transaction ID (UTR)'
+                      : 'Card terminal approval / reference no.'}{' '}
+                    *
                     <input
                       type="text"
                       value={payReference}
+                      disabled={isRecording}
                       onChange={(e) => setPayReference(e.target.value)}
                       maxLength={100}
                       className="mt-1 w-full px-3 py-2 border border-brand-border rounded-xl text-xs font-mono text-brand-dark normal-case"
@@ -844,14 +1040,15 @@ export const PosTab: React.FC = () => {
                 <div className="pt-1">
                   <button
                     onClick={handleRecordSale}
-                    disabled={isRecording}
+                    disabled={isRecording || !quote || !online}
                     className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-2xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
                   >
                     <ShieldCheck className="w-4 h-4 text-brand-yellow" />
                     <span>{isRecording ? 'Recording…' : 'Payment received — record sale'}</span>
                   </button>
                   <p className="text-[10px] text-center text-brand-muted mt-2">
-                    Stock is deducted and the sale is attributed to you. Mistakes can be reversed from Sales History.
+                    Stock is deducted and the sale is attributed to you. Mistakes can be reversed
+                    from Sales History.
                   </p>
                 </div>
               </>
@@ -867,14 +1064,18 @@ export const PosTab: React.FC = () => {
                     Bill #{completedSale?.id} · {completedSale?.paymentMethod}
                   </p>
                   {completedSale?.referenceId && (
-                    <p className="text-[11px] text-brand-muted mt-0.5">Ref: {completedSale.referenceId}</p>
+                    <p className="text-[11px] text-brand-muted mt-0.5">
+                      Ref: {completedSale.referenceId}
+                    </p>
                   )}
                 </div>
 
                 <div className="bg-brand-bg p-3 rounded-2xl border border-brand-border text-xs text-left space-y-1">
                   <div className="flex justify-between">
                     <span className="text-brand-muted">Amount Received:</span>
-                    <span className="font-black text-brand-dark">₹{completedSale?.totalAmount}</span>
+                    <span className="font-black text-brand-dark">
+                      ₹{completedSale?.totalAmount}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-brand-muted">Customer:</span>
@@ -938,14 +1139,14 @@ const PrintableReceiptModal: React.FC<{
     window.print();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+  return createPortal(
+    <div className="gks-pos-receipt-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
       <div className="bg-white w-full max-w-sm rounded-3xl border border-brand-border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Top Bar (Hidden in Print) */}
         <div className="p-3 bg-brand-bg border-b border-brand-border flex items-center justify-between print:hidden">
           <span className="text-xs font-black text-brand-dark flex items-center gap-1.5">
             <Printer className="w-3.5 h-3.5 text-brand-green" />
-            <span>Customer Tax Invoice / POS Receipt</span>
+            <span>Customer Invoice / POS Receipt</span>
           </span>
           <button
             onClick={onClose}
@@ -969,7 +1170,9 @@ const PrintableReceiptModal: React.FC<{
               <p className="text-[9px] text-gray-500 font-sans">{storeSettings.storeAddress}</p>
             )}
             {storeSettings.contactNumber && (
-              <p className="text-[9px] text-gray-500 font-sans">Phone: {storeSettings.contactNumber}</p>
+              <p className="text-[9px] text-gray-500 font-sans">
+                Phone: {storeSettings.contactNumber}
+              </p>
             )}
           </div>
 
@@ -1017,7 +1220,9 @@ const PrintableReceiptModal: React.FC<{
               <div key={idx} className="flex justify-between text-[11px] items-start">
                 <div className="w-1/2 pr-1">
                   <div className="font-bold text-gray-900 leading-tight">{it.productName}</div>
-                  <div className="text-[9px] text-gray-500">{it.variantName}</div>
+                  <div className="text-[9px] text-gray-500">
+                    {it.variantName} {it.sku && `· ${it.sku}`}
+                  </div>
                 </div>
                 <div className="w-1/6 text-center">{it.quantity}</div>
                 <div className="w-1/6 text-right">₹{it.unitPrice}</div>
@@ -1030,7 +1235,7 @@ const PrintableReceiptModal: React.FC<{
           <div className="space-y-1 text-[11px] border-b border-dashed border-gray-400 pb-3">
             <div className="flex justify-between">
               <span>SUBTOTAL:</span>
-              <span className="font-bold">₹{sale.totalAmount}</span>
+              <span className="font-bold">₹{sale.subtotal}</span>
             </div>
             <div className="text-[10px] text-gray-500">Prices inclusive of applicable taxes.</div>
             <div className="flex justify-between text-sm font-black text-gray-900 pt-1 border-t border-gray-300">
@@ -1043,7 +1248,9 @@ const PrintableReceiptModal: React.FC<{
           <div className="text-[10px] text-gray-600 space-y-0.5 text-center">
             <div>MODE: {sale.paymentMethod}</div>
             {sale.referenceId && <div>REF: {sale.referenceId}</div>}
-            <div className={`font-bold uppercase mt-1 ${sale.paymentStatus === 'Paid' ? 'text-emerald-800' : 'text-red-700'}`}>
+            <div
+              className={`font-bold uppercase mt-1 ${sale.paymentStatus === 'Paid' ? 'text-emerald-800' : 'text-red-700'}`}
+            >
               {sale.paymentStatus === 'Paid' ? '✓ PAYMENT RECEIVED IN FULL' : 'REVERSED / REFUNDED'}
             </div>
           </div>
@@ -1072,6 +1279,7 @@ const PrintableReceiptModal: React.FC<{
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

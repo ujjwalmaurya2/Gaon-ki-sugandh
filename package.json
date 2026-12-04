@@ -13,11 +13,13 @@
     "test:functions": "node --test \"tests/functions/*.test.ts\"",
     "test:e2e": "node tests/e2e/payments-local.mjs",
     "test:pwa": "node --test tests/pwa/*.test.mjs tests/pwa/*.test.ts tests/functions/push.test.ts",
+    "test:pos": "node --test --test-isolation=none tests/pos/*.test.ts tests/pos/*.test.mjs",
     "push:keys": "node scripts/generate-push-secrets.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
     "canvas-confetti": "^1.9.4",
+    "jsbarcode": "^3.12.3",
     "lucide-react": "^1.59.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
@@ -30,6 +32,7 @@
     "@types/react-dom": "^19.2.7",
     "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^6.1.1",
+    "@zxing/library": "^0.23.0",
     "autoprefixer": "^10.6.1",
     "oxlint": "^1.81.0",
     "postcss": "^8.5.30",

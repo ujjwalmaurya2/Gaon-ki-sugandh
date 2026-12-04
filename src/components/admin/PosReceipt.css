@@ -1,0 +1,36 @@
+@media print {
+  @page gks-pos {
+    size: auto;
+    margin: 6mm;
+  }
+  body:has(.gks-pos-receipt-modal) > *:not(.gks-pos-receipt-modal) {
+    display: none !important;
+  }
+  .gks-pos-receipt-modal {
+    page: gks-pos;
+    position: static !important;
+    display: block !important;
+    padding: 0 !important;
+    background: white !important;
+    backdrop-filter: none !important;
+  }
+  .gks-pos-receipt-modal > div {
+    width: 76mm !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  #pos-receipt-print-area {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  #pos-receipt-print-area * {
+    color: black !important;
+  }
+  .gks-pos-receipt-modal .print\:hidden {
+    display: none !important;
+  }
+}

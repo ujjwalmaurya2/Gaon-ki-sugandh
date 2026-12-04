@@ -19,6 +19,13 @@ run_sql() { docker exec -i "$NAME" psql -h 127.0.0.1 -U postgres -X -q -b -o /de
 
 echo "== shim"; run_sql < tests/db/00_supabase_shim.sql
 for f in supabase/migrations/*.sql; do echo "== migrate $f"; run_sql < "$f"; done
+# Later migrations seed the live catalogue. Security fixtures intentionally count
+# their own products (including drafts). Clear seeded fixtures only in this
+# throwaway container; all migrations have already been applied successfully.
+run_sql <<'SQL'
+truncate public.products,public.coupons,public.serviceable_pincodes cascade;
+SQL
 for f in tests/db/*.test.sql; do echo "== test $f"; run_sql < "$f" || { [ -n "${DEBUG_SQL:-}" ] && run_sql < "$DEBUG_SQL"; exit 1; }; done
 echo "== concurrency"; source tests/db/concurrency.sh
+echo "== barcode retry concurrency"; source tests/pos/concurrency.sh
 echo "ALL DB TESTS PASSED"

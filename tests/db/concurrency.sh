@@ -42,8 +42,8 @@ echo "   parallel online checkouts succeeded: $ok of 20 (stock 5)"
 for i in $(seq 1 10); do
   race "select set_config('request.jwt.claims', '{\"sub\":\"c1000000-0000-0000-0000-000000000003\"}', false);
         set role authenticated;
-        select public.create_pos_sale('[{\"variant_id\":\"f1000000-0000-0000-0000-000000000002\",\"quantity\":1}]',
-          'cash', null, null, null, null, 'race-pos-$i');" > "/tmp/gks-pos-$i" &
+        select public.create_barcode_pos_sale('[{\"variant_id\":\"f1000000-0000-0000-0000-000000000002\",\"quantity\":1}]',
+          'cash', null, null, null, null, 'race-pos-$i',10000);" > "/tmp/gks-pos-$i" &
 done
 wait
 pos_ok=$(cat /tmp/gks-pos-* | grep -c ok || true); rm -f /tmp/gks-pos-*

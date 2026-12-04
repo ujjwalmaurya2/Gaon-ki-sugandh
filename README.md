@@ -55,10 +55,12 @@ Open the URL Vite prints (normally http://localhost:5173).
 | `npm run test:db` | Migrations + security, commerce and concurrency tests on a throwaway Postgres (Docker) |
 | `npm run test:functions` | Unit tests for the payment Edge Functions |
 | `npm run test:e2e` | End-to-end payment flow on the local Supabase stack (mocked Razorpay API) |
+| `npm run test:pos` | Barcode encoding, HID scanner/cart, PostgreSQL authorization and safe POS retry tests |
 
 ## Documentation
 
 - [docs/ENV_SETUP.md](docs/ENV_SETUP.md) — every setting, where to get it, where it goes
+- [docs/BARCODE_POS_SETUP.md](docs/BARCODE_POS_SETUP.md) — barcode migration, label printing, scanner and POS setup (Hinglish)
 - [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) — project, migrations, first owner, auth emails
 - [docs/RAZORPAY_SETUP.md](docs/RAZORPAY_SETUP.md) — test keys, webhook, test procedure, going live
 - [docs/TESTING.md](docs/TESTING.md) — test suites and latest results

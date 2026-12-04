@@ -3,10 +3,10 @@
 // it is NOT a Razorpay test — run docs/RAZORPAY_SETUP.md "Test-mode checklist" with real test keys.
 //
 // Usage:  npx supabase start   (once)   then   npm run test:e2e
-import { spawn, execSync } from 'node:child_process';
+import { spawn, execSync, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createHmac, randomUUID } from 'node:crypto';
-import { writeFileSync, rmSync, mkdtempSync } from 'node:fs';
+import { writeFileSync, readFileSync, rmSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -14,6 +14,12 @@ import assert from 'node:assert/strict';
 const status = JSON.parse(execSync('npx supabase status -o json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
 const API = status.API_URL, ANON = status.ANON_KEY, SERVICE = status.SERVICE_ROLE_KEY;
 const FN = `${API}/functions/v1`;
+const project = readFileSync(join(import.meta.dirname, '../../supabase/config.toml'), 'utf8').match(/^project_id\s*=\s*"([a-zA-Z0-9_-]+)"/m)?.[1];
+assert.ok(project, 'local project ID is configured');
+const testRuntime = `supabase_edge_runtime_${project}`;
+let existingRuntime = false;
+try { execFileSync('docker', ['inspect', '--type', 'container', testRuntime], { stdio: 'ignore' }); existingRuntime = true; } catch {}
+if (existingRuntime) throw new Error('Stop the existing local functions serve runtime before this test; it must start with its own temporary test secrets.');
 // Local-only placeholder secrets for this run (not real credentials).
 const KEY_ID = 'rzp_test_localmock', KEY_SECRET = `localmock-${randomUUID()}`, WEBHOOK_SECRET = `localmock-${randomUUID()}`;
 const MOCK_PORT = 54400;
@@ -185,8 +191,18 @@ try {
   console.error(serveLog.slice(-1500));
   process.exitCode = 1;
 } finally {
+  mock.closeAllConnections();
   mock.close();
-  serve.kill();
-  if (process.platform === 'win32' && serve.pid) { try { execSync(`taskkill /pid ${serve.pid} /T /F`, { stdio: 'ignore' }); } catch {} }
+  // Kill the whole Windows process tree before its shell parent disappears;
+  // otherwise the function runtime can survive and keep stdout pipes open.
+  if (process.platform === 'win32' && serve.pid) {
+    try { execSync(`taskkill /pid ${serve.pid} /T /F`, { stdio: 'ignore' }); }
+    catch { serve.kill(); }
+  } else serve.kill();
+  serve.stdout.destroy();
+  serve.stderr.destroy();
+  // This runtime was absent before our test. Windows force-kill cannot execute
+  // the CLI's graceful Docker cleanup, so remove only our temporary runtime.
+  try { execFileSync('docker', ['rm', '-f', testRuntime], { stdio: 'ignore' }); } catch {}
   rmSync(dir, { recursive: true, force: true });
 }
