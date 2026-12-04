@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { saveWithExpiryRecovery } from './subscriptionRecovery';
 
 export const pushConfigured = !!import.meta.env.VITE_VAPID_PUBLIC_KEY && !!supabase;
 const credentialKey = 'gks-push-device-v1';
@@ -16,14 +17,30 @@ function deviceToken() {
 export async function pushRequest(body: Record<string, unknown>) {
   if (!supabase) throw new Error('Notifications are not configured yet.');
   const {data,error} = await supabase.functions.invoke('push-notifications', {body});
-  if (error || data?.error) throw new Error(data?.error || 'Could not save notification settings. Please try again online.');
+  if (error || data?.error) {
+    let details = data;
+    const response = (error as {context?:unknown}|null)?.context;
+    if (response instanceof Response) {
+      try { details = await response.clone().json(); } catch { /* Keep the safe fallback. */ }
+    }
+    throw Object.assign(new Error(details?.error || 'Could not save notification settings. Please try again online.'), {code:details?.code});
+  }
   return data;
 }
 export async function syncSubscription() {
   if (!pushConfigured || !navigator.onLine || notificationPreference() !== 'enabled' || !('serviceWorker' in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();
-  if (subscription) await pushRequest({action:'subscribe',subscription:subscription.toJSON(),deviceToken:deviceToken(),platform:navigator.platform.slice(0,60)});
+  if (!subscription) { localStorage.setItem(preferenceKey,'expired'); window.dispatchEvent(new Event('gks-push-preference')); return; }
+  try { await pushRequest({action:'subscribe',subscription:subscription.toJSON(),deviceToken:deviceToken(),platform:navigator.platform.slice(0,60)}); }
+  catch (error) {
+    if ((error as {code?:string})?.code === 'SUBSCRIPTION_EXPIRED') {
+      localStorage.setItem(preferenceKey,'expired');
+      window.dispatchEvent(new Event('gks-push-preference'));
+      return;
+    }
+    throw error;
+  }
 }
 export async function enableNotifications() {
   if (!pushConfigured || !('PushManager' in window) || !('Notification' in window)) throw new Error('Notifications are unavailable in this browser. On iPhone, add the app to your Home Screen first.');
@@ -39,10 +56,10 @@ export async function enableNotifications() {
   let subscription = await registration.pushManager.getSubscription();
   const created = !subscription;
   subscription ??= await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
-  try {
-    await pushRequest({action:'subscribe',subscription:subscription.toJSON(),deviceToken:deviceToken(),platform:navigator.platform.slice(0,60)});
-    localStorage.setItem(preferenceKey,'enabled');
-  } catch (error) { if (created) await subscription.unsubscribe(); throw error; }
+  await saveWithExpiryRecovery(subscription,created,
+    async s => { await pushRequest({action:'subscribe',subscription:s.toJSON(),deviceToken:deviceToken(),platform:navigator.platform.slice(0,60)}); },
+    () => registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey}));
+  localStorage.setItem(preferenceKey,'enabled');
 }
 export async function disableNotifications() {
   const registration = await navigator.serviceWorker.getRegistration();

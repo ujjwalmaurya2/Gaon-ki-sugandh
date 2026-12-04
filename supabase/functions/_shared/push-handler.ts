@@ -32,13 +32,19 @@ export function createPushHandler(deps:PushDeps) {
         if(!result(await deps.db.rpc('push_rate_limit',{p_key:await hash(secret+ip)})))return json(429,{error:'Too many requests. Please try later.'});
         const unsubscribe=body.action==='unsubscribe';
         const url=endpoint(unsubscribe?body.endpoint:body.subscription?.endpoint);
+        const deviceHash=await hash(body.deviceToken);
+        if(!unsubscribe) {
+          const previous=result(await deps.db.from('push_subscriptions').select('device_hash,status').eq('endpoint',url).maybeSingle());
+          if(previous&&previous.device_hash!==deviceHash)return json(403,{error:'This device cannot change that subscription.'});
+          if(previous?.status==='invalid')return json(410,{error:'This notification subscription has expired. Reconnect notifications on this device.',code:'SUBSCRIPTION_EXPIRED'});
+        }
         let keys='';
         if(!unsubscribe) {
           const k=body.subscription?.keys;
           if(!k||!/^B[A-Za-z0-9_-]{86}$/.test(k.p256dh||'')||!/^[A-Za-z0-9_-]{22}$/.test(k.auth||''))return json(400,{error:'Invalid subscription keys.'});
           keys=await protect(JSON.stringify({p256dh:k.p256dh,auth:k.auth}),secret);
         }
-        const saved=result(await deps.db.rpc('push_save_subscription',{p_endpoint:url,p_hash:await hash(body.deviceToken),p_keys:keys,p_customer:user,p_platform:typeof body.platform==='string'?body.platform.slice(0,60):'',p_unsubscribe:unsubscribe}));
+        const saved=result(await deps.db.rpc('push_save_subscription',{p_endpoint:url,p_hash:deviceHash,p_keys:keys,p_customer:user,p_platform:typeof body.platform==='string'?body.platform.slice(0,60):'',p_unsubscribe:unsubscribe}));
         return saved?json(200,{saved:true}):json(403,{error:'This device cannot change that subscription. Reset notification permission and subscribe again.'});
       }
       if(!user)return json(401,{error:'Sign in as the store owner.'});

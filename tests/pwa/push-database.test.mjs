@@ -17,6 +17,7 @@ test('real PostgreSQL migration: RLS, device capability, owner gate and idempote
       insert into auth.users values('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
       insert into public.profiles values('00000000-0000-4000-8000-000000000001','owner',true),('00000000-0000-4000-8000-000000000002','customer',true);`);
     await db.exec(fs.readFileSync('supabase/migrations/20261204000013_push_notifications.sql','utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/20261204000014_prevent_expired_push_reactivation.sql','utf8'));
     const owner='00000000-0000-4000-8000-000000000001',customer='00000000-0000-4000-8000-000000000002';
     const saved=await db.query(`select public.push_save_subscription($1,$2,'encrypted',$3,'test',false) as saved`,['https://fcm.googleapis.com/device','a'.repeat(64),null]);assert.equal(saved.rows[0].saved,true);
     const stolen=await db.query(`select public.push_save_subscription($1,$2,'stolen',$3,'test',false) as saved`,['https://fcm.googleapis.com/device','b'.repeat(64),customer]);assert.equal(stolen.rows[0].saved,false);
@@ -38,6 +39,11 @@ test('real PostgreSQL migration: RLS, device capability, owner gate and idempote
     const duplicate=await db.query('select public.push_claim_campaign($1,$2) as claimed',[c.id,owner]);assert.equal(duplicate.rows[0].claimed,null);
     await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${owner}',false);`);assert.equal((await db.query('select * from public.notification_campaigns')).rows.length,1);await db.exec('reset role');
     await db.query(`select public.push_save_subscription($1,$2,'',null,'test',true)`,['https://fcm.googleapis.com/device','a'.repeat(64)]);assert.equal((await db.query('select status,encrypted_keys from public.push_subscriptions')).rows[0].status,'unsubscribed');
+    await db.exec("update public.push_subscriptions set status='invalid',encrypted_keys='' where endpoint='https://fcm.googleapis.com/device'");
+    const revive=await db.query(`select public.push_save_subscription($1,$2,'encrypted',$3,'test',false) as saved`,['https://fcm.googleapis.com/device','a'.repeat(64),customer]);assert.equal(revive.rows[0].saved,false);
+    const off=await db.query(`select public.push_save_subscription($1,$2,'',null,'test',true) as saved`,['https://fcm.googleapis.com/device','a'.repeat(64)]);assert.equal(off.rows[0].saved,true);
+    assert.equal((await db.query('select status from public.push_subscriptions')).rows[0].status,'invalid');
+    const fresh=await db.query(`select public.push_save_subscription($1,$2,'encrypted',$3,'test',false) as saved`,['https://fcm.googleapis.com/new-device','a'.repeat(64),customer]);assert.equal(fresh.rows[0].saved,true);
     for(let i=0;i<50;i++)assert.equal((await db.query('select public.push_rate_limit($1) as allowed',['c'.repeat(64)])).rows[0].allowed,true);
     assert.equal((await db.query('select public.push_rate_limit($1) as allowed',['c'.repeat(64)])).rows[0].allowed,false);
   } finally {await db.close();}

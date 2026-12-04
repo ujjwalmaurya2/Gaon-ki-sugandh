@@ -43,6 +43,19 @@ test('unknown origins and oversized payloads are rejected; secrets are not retur
   const missing=await handler(request({action:'subscribe',deviceToken:'a'.repeat(64)}));assert.equal(missing.status,503);assert.ok(!JSON.stringify(await missing.json()).includes('PRIVATE_KEY'));
 });
 
+test('background subscribe cannot reactivate a provider-expired endpoint or another device',async()=>{
+  const token='a'.repeat(64),device_hash=await hash(token);let saves=0;
+  for(const sameDevice of [true,false]) {
+    const d=deps();
+    d.value.env=n=>n==='APP_ORIGINS'?'https://shop.test':n==='PUSH_SUBSCRIPTION_SECRET'?btoa('s'.repeat(32)):undefined;
+    d.value.db={rpc:async(name:string)=>{if(name==='push_save_subscription')saves++;return {data:true};},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{status:'invalid',device_hash:sameDevice?device_hash:'other'}})})})})};
+    const response=await createPushHandler(d.value)(request({action:'subscribe',deviceToken:token,subscription:{endpoint:'https://fcm.googleapis.com/expired',keys:{p256dh:'B'+'x'.repeat(86),auth:'a'.repeat(22)}}}));
+    assert.equal(response.status,sameDevice?410:403);
+    if(sameDevice)assert.equal((await response.json()).code,'SUBSCRIPTION_EXPIRED');
+  }
+  assert.equal(saves,0);
+});
+
 test('owner fanout records acceptance, expiration, rejection and unknown outcomes without replay',async()=>{
   const secret=btoa('s'.repeat(32));
   const encrypted_keys=await protect(JSON.stringify({auth:'a'.repeat(22),p256dh:'B'+'x'.repeat(86)}),secret);

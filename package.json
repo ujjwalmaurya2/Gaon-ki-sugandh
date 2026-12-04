@@ -12,7 +12,7 @@
     "typecheck": "tsc -b",
     "test:functions": "node --test \"tests/functions/*.test.ts\"",
     "test:e2e": "node tests/e2e/payments-local.mjs",
-    "test:pwa": "node --test tests/pwa/*.test.mjs tests/functions/push.test.ts",
+    "test:pwa": "node --test tests/pwa/*.test.mjs tests/pwa/*.test.ts tests/functions/push.test.ts",
     "push:keys": "node scripts/generate-push-secrets.mjs"
   },
   "dependencies": {

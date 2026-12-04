@@ -29,10 +29,12 @@ export function PwaControls() {
     const ready = () => setUpdate(true);
     const prompt = (e:Event) => { e.preventDefault(); setInstall(e as InstallEvent); };
     const done = () => { setInstalled(true); setInstall(null); };
+    const preference = () => setPref(notificationPreference());
+    window.addEventListener('gks-push-preference',preference);
     window.addEventListener('online',network); window.addEventListener('offline',network);
     window.addEventListener('gks-catalogue-sync',sync); window.addEventListener('gks-update-ready',ready);
     window.addEventListener('beforeinstallprompt',prompt); window.addEventListener('appinstalled',done);
-    return () => { window.removeEventListener('online',network); window.removeEventListener('offline',network); window.removeEventListener('gks-catalogue-sync',sync); window.removeEventListener('gks-update-ready',ready); window.removeEventListener('beforeinstallprompt',prompt); window.removeEventListener('appinstalled',done); };
+    return () => { window.removeEventListener('gks-push-preference',preference); window.removeEventListener('online',network); window.removeEventListener('offline',network); window.removeEventListener('gks-catalogue-sync',sync); window.removeEventListener('gks-update-ready',ready); window.removeEventListener('beforeinstallprompt',prompt); window.removeEventListener('appinstalled',done); };
   },[]);
   useEffect(() => {
     if (!pushConfigured || pref || !('Notification' in window) || Notification.permission !== 'default' || (ios && !installed)) return;
@@ -73,7 +75,7 @@ export function PwaControls() {
       <p className="gks-app-dialog__eyebrow">YOUR PANTRY, A TAP AWAY</p><h2 id="app-options-title">Gaon Ki Sugandh app</h2>
       {installed ? <p>You’re using the installed app.</p> : <section><h3>Install on your device</h3>{install ? <button className="gks-app-primary" onClick={()=>void doInstall()}><Download size={16}/> Install App</button> : ios ? <p><Share size={15} className="inline"/> Open this page in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong> and <strong>Add</strong>.</p> : <p>Open the browser menu and choose <strong>Install app</strong> or <strong>Apps → Install this site</strong> if available. If your browser does not support installation, you can keep using the website.</p>}</section>}
       <section><h3>Stay updated with Gaon Ki Sugandh</h3><p>Get fresh offers, new products and important store updates. You can turn these off at any time.</p>
-        {!pushConfigured ? <p className="gks-app-muted">Notifications will be available once the store finishes server setup.</p> : ios && !installed ? <p>Add the app to your Home Screen first. Web Push needs iOS/iPadOS 16.4 or later.</p> : !('PushManager' in window) ? <p>Push notifications are unavailable in this browser.</p> : <div className="gks-app-actions"><button disabled={busy} className="gks-app-primary" onClick={()=>void run(pref==='enabled'?disableNotifications:enableNotifications,pref==='enabled'?'Notifications turned off.':'Notifications enabled on this device.')}>{busy?'Saving…':pref==='enabled'?'Turn off notifications':'Enable notifications'}</button>{pref!=='enabled'&&<button onClick={()=>{deferNotifications();setPref('later');setPanel(false);}}>Not now</button>}</div>}
+        {!pushConfigured ? <p className="gks-app-muted">Notifications will be available once the store finishes server setup.</p> : ios && !installed ? <p>Add the app to your Home Screen first. Web Push needs iOS/iPadOS 16.4 or later.</p> : !('PushManager' in window) ? <p>Push notifications are unavailable in this browser.</p> : <div className="gks-app-actions"><button disabled={busy} className="gks-app-primary" onClick={()=>void run(pref==='enabled'?disableNotifications:enableNotifications,pref==='enabled'?'Notifications turned off.':'Notifications enabled on this device.')}>{busy?'Saving…':pref==='enabled'?'Turn off notifications':pref==='expired'?'Reconnect notifications':'Enable notifications'}</button>{pref!=='enabled'&&<button onClick={()=>{deferNotifications();setPref('later');setPanel(false);}}>Not now</button>}</div>}
       </section>
       {update&&<section><h3>Update available</h3><p>Reload when you’re ready. Cart items stay saved; finish any form or payment first.</p><button className="gks-app-primary" onClick={activateUpdate}>Reload and update</button></section>}
       {note&&<p role="status" className="gks-app-note">{note}</p>}
