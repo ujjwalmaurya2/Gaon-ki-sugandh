@@ -5,7 +5,8 @@ export type CategoryId =
   | 'rice'
   | 'oils'
   | 'atta'
-  | 'hing-digestives';
+  | 'hing-digestives'
+  | 'spices';
 
 export interface Category {
   id: CategoryId;

@@ -248,6 +248,47 @@ export const AnimatedCategoryIcon: React.FC<AnimatedCategoryIconProps> = ({
       );
     }
 
+    case 'spices': {
+      const spiceBowlId = `spiceBowl-${uid}`;
+      return (
+        <svg viewBox="0 0 100 100" style={svgStyle} aria-hidden="true" className={`shrink-0 overflow-visible transition-transform duration-300 ${className}`}>
+          <defs>
+            <linearGradient id={spiceBowlId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#DDA94D" />
+              <stop offset="100%" stopColor="#96601E" />
+            </linearGradient>
+          </defs>
+          <circle cx="50" cy="50" r="44" fill="#FFF7ED" stroke="#E4AD72" strokeWidth="2.5" className="cat-halo-pulse" />
+          <ellipse cx="50" cy="81" rx="26" ry="5" fill="#8B4B20" opacity="0.2" />
+          {/* A gently swaying red chilli, cinnamon and green cardamom. */}
+          <g className="cat-sway-left">
+            <path d="M34 33 C33 25 38 22 42 23" stroke="#3E7137" strokeWidth="3" strokeLinecap="round" fill="none" />
+            <path d="M34 32 C44 35 41 49 25 56 C30 48 26 39 34 32 Z" fill="#C94B32" stroke="#923422" strokeWidth="1.2" />
+            <path d="M34 36 Q37 42 30 49" stroke="#F29A72" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          </g>
+          <g className="cat-bob-2">
+            <path d="M58 28 L76 43 L71 49 L53 34 Z" fill="#B7763A" stroke="#79451F" strokeWidth="1.3" />
+            <path d="M57 31 L74 45 M55 34 L71 47" stroke="#E1AF79" strokeWidth="1.1" />
+            <ellipse cx="56" cy="31" rx="4" ry="3" fill="#87502A" transform="rotate(35 56 31)" />
+          </g>
+          <g className="cat-float-gentle">
+            <path d="M24 57 C25 78 75 78 76 57 Z" fill={`url(#${spiceBowlId})`} stroke="#81551E" strokeWidth="1.5" />
+            <ellipse cx="50" cy="56" rx="26" ry="8" fill="#BC8B39" stroke="#81551E" strokeWidth="1.3" />
+            <path d="M28 56 Q39 34 53 54 Z" fill="#E9AD26" stroke="#C58A14" strokeWidth="0.8" />
+            <path d="M48 55 Q62 39 73 56 Z" fill="#C65C31" stroke="#A34226" strokeWidth="0.8" />
+            <path d="M34 51 Q39 44 44 49" stroke="#F7CD62" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          </g>
+          <g className="cat-bob-1">
+            <ellipse cx="73" cy="70" rx="4" ry="6" transform="rotate(35 73 70)" fill="#88A351" stroke="#526C2F" strokeWidth="1" />
+            <path d="M70 74 L76 66" stroke="#526C2F" strokeWidth="0.8" />
+          </g>
+          <circle cx="29" cy="72" r="2" fill="#534032" className="cat-bob-3" />
+          <circle cx="33" cy="76" r="1.7" fill="#6E4C2E" className="cat-bob-2" />
+          <circle cx="50" cy="25" r="2" fill="#E4AD72" className="cat-sparkle" />
+        </svg>
+      );
+    }
+
     case 'hing-digestives':
       return (
         <svg viewBox="0 0 100 100" style={svgStyle} className={`shrink-0 overflow-visible transition-transform duration-300 ${className}`}>

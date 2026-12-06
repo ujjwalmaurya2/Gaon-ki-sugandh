@@ -58,4 +58,12 @@ export const CATEGORIES: Category[] = [
     image: '/products/hathras-hing-10g.webp',
     description: 'Hathras Hing packs (10 g & 5 g) and Hingvati digestive packs',
   },
+  {
+    id: 'spices',
+    name: 'Spices',
+    hindiName: 'मसाले',
+    icon: 'Flame',
+    image: '/categories/spices.svg',
+    description: 'Whole and ground spices for everyday Indian cooking',
+  },
 ];

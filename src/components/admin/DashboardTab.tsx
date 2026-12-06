@@ -1,5 +1,6 @@
 import React from 'react';
 import { useStore } from '../../context/StoreContext';
+import { CATEGORIES } from '../../data/mockData';
 import { 
   ShoppingBag, 
   IndianRupee, 
@@ -110,7 +111,7 @@ export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ 
           <div className="mt-3">
             <h3 className="text-xl sm:text-2xl font-black text-brand-dark">{activeProductsCount}</h3>
             <p className="text-[11px] text-blue-600 font-bold mt-0.5">
-              Across 7 categories
+              Across {CATEGORIES.length} categories
             </p>
           </div>
         </div>
