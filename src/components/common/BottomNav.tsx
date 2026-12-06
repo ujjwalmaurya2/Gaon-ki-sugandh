@@ -58,9 +58,12 @@ export const BottomNav: React.FC = () => {
       <button
         onClick={() => {
           setActiveView('store');
+          window.dispatchEvent(new Event('gks:reveal-header'));
           window.scrollTo({ top: 0, behavior: 'smooth' });
-          const searchInput = document.querySelector('header input') as HTMLInputElement;
-          if (searchInput) searchInput.focus();
+          requestAnimationFrame(() => {
+            const searchInput = [...document.querySelectorAll<HTMLInputElement>('header input')].find(input => input.getClientRects().length > 0);
+            searchInput?.focus({ preventScroll: true });
+          });
         }}
         className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-brand-muted hover:text-brand-green transition-colors"
       >

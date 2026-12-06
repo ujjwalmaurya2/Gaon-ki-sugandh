@@ -11,6 +11,8 @@ import {
 import { ProductSearchInput } from './ProductSearchInput';
 import { MobileCategoryScroll } from '../store/CategoryScroll';
 import { BRAND_CONTACT, BRAND_SLOGANS } from '../../data/brandInfo';
+import { useScrollHeader } from './useScrollHeader';
+import './Header.css';
 
 export const Header: React.FC = () => {
   const { 
@@ -29,11 +31,21 @@ export const Header: React.FC = () => {
     userId,
     isStaff,
     setIsSignInOpen,
-    signOut
+    signOut,
+    isCartOpen,
+    isSignInOpen,
+    isLocationModalOpen,
+    selectedProductForDetail,
+    isCheckoutOpen,
+    trackingOrderId,
   } = useStore();
+  const { headerRef, brandingRef, hidden } = useScrollHeader(
+    isCartOpen || isSignInOpen || isLocationModalOpen || !!selectedProductForDetail || isCheckoutOpen || !!trackingOrderId,
+  );
 
   return (
-    <header className="sticky top-0 z-40 bg-white border-b border-brand-border shadow-sm">
+    <header ref={headerRef} data-branding-hidden={hidden} className="gks-scroll-header sticky top-0 z-40 bg-white border-b border-brand-border shadow-sm">
+      <div ref={brandingRef} className="gks-header-branding">
       {/* Top Banner ticker */}
       <div className="bg-brand-yellow px-3 sm:px-4 py-1 text-xs text-brand-dark font-medium flex items-center justify-between gap-2 overflow-hidden">
         <div className="flex items-center gap-1.5 sm:gap-2 mx-auto min-w-0 truncate">
@@ -210,14 +222,15 @@ export const Header: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile Search Row (Always visible beneath header on small screens) */}
+      {/* Mobile search slides away with branding; categories are outside this layer. */}
       <div className="md:hidden px-3 pb-1.5 pt-0.5">
         <ProductSearchInput value={searchQuery} onChange={setSearchQuery} compact />
+      </div>
       </div>
 
       {/* Mobile Sticky Category Navigation Strip (Sticky with Header on Mobile) */}
       {activeView === 'store' && (
-        <div className="md:hidden">
+        <div className="gks-header-categories md:hidden">
           <MobileCategoryScroll />
         </div>
       )}

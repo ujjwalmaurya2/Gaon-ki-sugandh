@@ -1,0 +1,18 @@
+/* Keep the original document-flow height. Only the sticky inset changes, so
+   there is no reflow/scroll-anchoring feedback when direction changes.
+   Branding and search slide beyond the viewport; categories stay in their
+   own opaque layer immediately below, with no collapsed-height placeholder. */
+@media (max-width: 767px) {
+  .gks-scroll-header {
+    top: 0;
+    transition: top 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .gks-scroll-header[data-branding-hidden="true"] {
+    top: calc(env(safe-area-inset-top, 0px) - var(--gks-header-brand-height, 0px));
+  }
+  .gks-header-branding { padding-top: env(safe-area-inset-top, 0px); }
+  .gks-header-categories { position: relative; background: white; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gks-scroll-header { transition: none; }
+}
