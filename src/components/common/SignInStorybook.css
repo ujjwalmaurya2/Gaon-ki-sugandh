@@ -1,0 +1,107 @@
+/* Gaon Ki Sugandh — Organic Storybook Sign-In Animations */
+
+@keyframes gks-sway {
+  0%, 100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes gks-sway-reverse {
+  0%, 100% {
+    transform: rotate(2deg);
+  }
+  50% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes gks-float-leaf {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(6px, -8px, 0) rotate(10deg);
+    opacity: 1;
+  }
+}
+
+@keyframes gks-sun-glow {
+  0%, 100% {
+    transform: scale(1) translateY(0);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.04) translateY(-2px);
+    opacity: 1;
+  }
+}
+
+@keyframes gks-farmer-bob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes gks-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.gks-animate-sway {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: gks-sway 4.8s ease-in-out infinite;
+}
+
+.gks-animate-sway-reverse {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: gks-sway-reverse 5.4s ease-in-out infinite;
+}
+
+.gks-animate-leaf {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gks-float-leaf 6s ease-in-out infinite;
+}
+
+.gks-animate-sun {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gks-sun-glow 5.5s ease-in-out infinite;
+}
+
+.gks-animate-farmer {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: gks-farmer-bob 3.8s ease-in-out infinite;
+}
+
+.gks-modal-enter {
+  animation: gks-card-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gks-animate-sway,
+  .gks-animate-sway-reverse,
+  .gks-animate-leaf,
+  .gks-animate-sun,
+  .gks-animate-farmer,
+  .gks-modal-enter {
+    animation: none !important;
+    transform: none !important;
+  }
+}
