@@ -7,10 +7,16 @@ import {
   createPosSale,
   quotePosSale,
   recoverPosSale,
+  lookupPosCustomer,
   newKey,
   type PosMethod,
   type PosQuote,
 } from '../../services/orders';
+import {
+  normalizeIndianPhone,
+  formatShortCustomerId,
+  type PosCustomerLookupResult,
+} from '../../pos/customer';
 import { lookupPosBarcode } from '../../services/barcodes';
 import { addPosItem, changePosQty, posSubtotal } from '../../pos/cart';
 import { readPendingBill, savePendingBill, clearPendingBill } from '../../pos/pendingBill';
@@ -38,6 +44,8 @@ import {
   RotateCcw,
   ShieldCheck,
   TrendingUp,
+  Loader2,
+  Sparkles,
 } from 'lucide-react';
 
 export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: string) => void }> = ({
@@ -88,10 +96,73 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
     };
   }, []);
 
-  // Customer details
+  // Customer details (Phone-first unique identification & loyalty tracking)
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerNotes, setCustomerNotes] = useState('');
+  const [customerLookup, setCustomerLookup] = useState<PosCustomerLookupResult | null>(null);
+  const [isLookingUpCustomer, setIsLookingUpCustomer] = useState(false);
+  const customerNameInputRef = useRef<HTMLInputElement>(null);
+  const lastLookupPhoneRef = useRef<string | null>(null);
+  const autoFilledNameRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const normalized = normalizeIndianPhone(customerPhone);
+    if (!normalized) {
+      lastLookupPhoneRef.current = null;
+      setIsLookingUpCustomer(false);
+      setCustomerLookup(null);
+      if (autoFilledNameRef.current !== null) {
+        setCustomerName((prev) => (prev === autoFilledNameRef.current ? '' : prev));
+        autoFilledNameRef.current = null;
+      }
+      return;
+    }
+
+    if (normalized === lastLookupPhoneRef.current) return;
+
+    let cancelled = false;
+    setIsLookingUpCustomer(true);
+    const timer = window.setTimeout(() => {
+      void lookupPosCustomer(normalized)
+        .then((res) => {
+          if (cancelled) return;
+          lastLookupPhoneRef.current = normalized;
+          setCustomerLookup(res);
+          if (res.exists && res.customer) {
+            autoFilledNameRef.current = res.customer.name;
+            setCustomerName(res.customer.name);
+          } else {
+            if (autoFilledNameRef.current !== null) {
+              setCustomerName((prev) => (prev === autoFilledNameRef.current ? '' : prev));
+              autoFilledNameRef.current = null;
+            }
+            customerNameInputRef.current?.focus();
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setCustomerLookup(null);
+        })
+        .finally(() => {
+          if (!cancelled) setIsLookingUpCustomer(false);
+        });
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [customerPhone]);
+
+  const handleWalkInSkip = () => {
+    lastLookupPhoneRef.current = null;
+    autoFilledNameRef.current = null;
+    setCustomerPhone('');
+    setCustomerName('');
+    setCustomerLookup(null);
+    setIsLookingUpCustomer(false);
+  };
 
   // Payment recording modal state
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(() => !!qrKey);
@@ -178,8 +249,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
   const clearPosCart = (force = false) => {
     if (!force && !canEdit()) return;
     commitCart([]);
-    setCustomerName('');
-    setCustomerPhone('');
+    handleWalkInSkip();
     setCustomerNotes('');
   };
   const finishSale = (sale: OfflineSale) => {
@@ -794,33 +864,82 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
                 )}
               </div>
 
-              {/* Customer Details Form (Optional) */}
+              {/* Customer Details Form (Phone-First Unique Lookup & Loyalty) */}
               <div className="p-3 bg-brand-bg rounded-xl border border-brand-border space-y-2">
-                <div className="text-[10px] font-black uppercase text-brand-muted tracking-wider">
-                  Customer Information (Optional)
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[10px] font-black uppercase text-brand-muted tracking-wider">
+                    Customer Information
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleWalkInSkip}
+                    className="text-[10px] font-bold text-brand-green hover:underline"
+                  >
+                    Walk-in / Skip
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="relative">
-                    <User className="w-3 h-3 text-brand-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Customer Name"
-                      className="w-full pl-7 pr-2 py-1.5 bg-white border border-brand-border rounded-lg text-xs font-semibold outline-none focus:border-brand-green"
-                    />
-                  </div>
                   <div className="relative">
                     <Phone className="w-3 h-3 text-brand-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="tel"
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
-                      placeholder="Mobile Number"
+                      placeholder="Mobile Number (10 digits)"
+                      aria-label="Mobile Number"
+                      className="w-full pl-7 pr-7 py-1.5 bg-white border border-brand-border rounded-lg text-xs font-semibold outline-none focus:border-brand-green"
+                    />
+                    {isLookingUpCustomer && (
+                      <Loader2 className="w-3 h-3 text-brand-green animate-spin absolute right-2 top-1/2 -translate-y-1/2" />
+                    )}
+                  </div>
+                  <div className="relative">
+                    <User className="w-3 h-3 text-brand-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      ref={customerNameInputRef}
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Customer Name"
+                      aria-label="Customer Name"
                       className="w-full pl-7 pr-2 py-1.5 bg-white border border-brand-border rounded-lg text-xs font-semibold outline-none focus:border-brand-green"
                     />
                   </div>
                 </div>
+                {isLookingUpCustomer && (
+                  <div className="text-[10px] font-semibold text-brand-muted flex items-center gap-1">
+                    <Loader2 className="w-3 h-3 animate-spin text-brand-green" />
+                    <span>Looking up customer...</span>
+                  </div>
+                )}
+                {!isLookingUpCustomer && customerLookup?.exists && customerLookup.customer && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span
+                      title={`Customer ID: ${customerLookup.customer.id}`}
+                      className="px-2 py-0.5 rounded-full bg-white border border-brand-border text-[10px] font-mono font-bold text-brand-dark"
+                    >
+                      ID: {formatShortCustomerId(customerLookup.customer.id)}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800">
+                      Returning Customer • Orders: {customerLookup.customer.total_orders} • Total Spent: ₹
+                      {Math.round(customerLookup.customer.total_spent_paise / 100).toLocaleString('en-IN')}
+                    </span>
+                    {customerLookup.loyaltyEligible && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[10px] font-black text-amber-900 inline-flex items-center gap-1">
+                        <Sparkles className="w-3 h-3 text-amber-700" />
+                        Offer Eligible
+                      </span>
+                    )}
+                  </div>
+                )}
+                {!isLookingUpCustomer && customerLookup && !customerLookup.exists && customerLookup.valid && (
+                  <div className="flex items-center gap-1.5 pt-0.5">
+                    <span className="px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[10px] font-bold text-sky-800">
+                      New Customer
+                    </span>
+                    <span className="text-[10px] text-brand-muted">Enter name to save profile</span>
+                  </div>
+                )}
                 <input
                   type="text"
                   value={customerNotes}

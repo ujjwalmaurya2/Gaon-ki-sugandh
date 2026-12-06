@@ -118,6 +118,19 @@ export async function updateOrderStatus(dbId: string, status: OrderStatus, note?
   if (error) fail(error);
 }
 
+import { normalizeIndianPhone, type PosCustomerLookupResult } from '../pos/customer';
+
+export async function lookupPosCustomer(phone: string, thresholdPaise?: number): Promise<PosCustomerLookupResult> {
+  const normalized = normalizeIndianPhone(phone);
+  if (!normalized) return { exists: false, valid: false };
+  const { data, error } = await requireSupabase().rpc('lookup_pos_customer', {
+    p_phone: normalized,
+    p_threshold_paise: thresholdPaise ?? null,
+  });
+  if (error) fail(error);
+  return data as PosCustomerLookupResult;
+}
+
 export type PosMethod = 'cash' | 'offline_upi' | 'offline_card';
 export interface PosQuote {cash_tender_available?:boolean;qr_available?:boolean;total_paise:number;mrp_total_paise:number;subtotal_paise:number;lines:{product_id:string;variant_id:string;product_name:string;variant_name:string;sku:string;quantity:number;unit_price_paise:number;unit_mrp_paise:number;line_total_paise:number}[]}
 export async function quotePosSale(items:{variant_id:string;quantity:number}[]):Promise<PosQuote> {
