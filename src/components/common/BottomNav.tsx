@@ -1,6 +1,6 @@
 import React from 'react';
 import { useStore } from '../../context/StoreContext';
-import { Home, Grid, Search, Clock, ShieldCheck } from 'lucide-react';
+import { Home, Search, Clock, ShieldCheck } from 'lucide-react';
 
 export const BottomNav: React.FC = () => {
   const { 
@@ -33,25 +33,6 @@ export const BottomNav: React.FC = () => {
       >
         <Home className="w-5 h-5" />
         <span className="text-[10px]">Home</span>
-      </button>
-
-      {/* Categories */}
-      <button
-        onClick={() => {
-          setActiveView('store');
-          // Scroll to category strip
-          const mobileEl = document.getElementById('mobile-category-scroll-section');
-          const desktopEl = document.getElementById('category-scroll-section');
-          if (mobileEl) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          } else if (desktopEl) {
-            desktopEl.scrollIntoView({ behavior: 'smooth' });
-          }
-        }}
-        className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-brand-muted hover:text-brand-green transition-colors"
-      >
-        <Grid className="w-5 h-5" />
-        <span className="text-[10px]">Categories</span>
       </button>
 
       {/* Search */}
