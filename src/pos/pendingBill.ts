@@ -1,4 +1,5 @@
 export interface PendingBill {
+  cashReceivedPaise?: number;
   key: string;
   items: { variant_id: string; quantity: number }[];
   expectedTotalPaise: number;
@@ -22,6 +23,7 @@ export function readPendingBill(): PendingBill | null {
           i.quantity <= 100,
       ) ||
       !Number.isSafeInteger(p.expectedTotalPaise) ||
+      (p.cashReceivedPaise != null && (!Number.isSafeInteger(p.cashReceivedPaise) || p.cashReceivedPaise < p.expectedTotalPaise || p.cashReceivedPaise > 1000000000)) ||
       !['cash', 'offline_upi', 'offline_card'].includes(p.method)
     )
       return null;

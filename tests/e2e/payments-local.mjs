@@ -26,13 +26,20 @@ const MOCK_PORT = 54400;
 const hmac = (k, m) => createHmac('sha256', k).update(m).digest('hex');
 
 // --- Razorpay stand-in -----------------------------------------------------
-const rzp = { orders: new Map(), payments: new Map(), createCalls: 0 };
+const rzp = { orders: new Map(), payments: new Map(), createCalls: 0,qr:new Map(),qrCreates:0 };
 const mock = createServer((req, res) => {
   let body = '';
   req.on('data', (c) => (body += c));
   req.on('end', () => {
     const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.headers.authorization !== 'Basic ' + Buffer.from(`${KEY_ID}:${KEY_SECRET}`).toString('base64')) return send(401, { error: { description: 'bad auth' } });
+    const url=new URL(req.url,'http://localhost');
+    if(url.pathname==='/v1/payments/qr_codes'&&req.method==='POST'){
+      rzp.qrCreates++;const q={...JSON.parse(body),id:'qr_'+randomUUID().replaceAll('-','').slice(0,14),status:'active',image_url:'https://rzp.io/i/LOCALTEST',created_at:Math.floor(Date.now()/1000)};rzp.qr.set(q.id,q);return send(200,q);
+    }
+    if(url.pathname==='/v1/payments/qr_codes'&&req.method==='GET')return send(200,{items:[...rzp.qr.values()]});
+    const qrRoute=url.pathname.match(/^\/v1\/payments\/qr_codes\/(qr_[A-Za-z0-9]+)(?:\/(payments|close))?$/);
+    if(qrRoute){const q=rzp.qr.get(qrRoute[1]);if(!q)return send(404,{});if(qrRoute[2]==='payments')return send(200,{items:[...rzp.payments.values()].filter(p=>p.qr_id===q.id)});if(qrRoute[2]==='close')q.status='closed';return send(200,q);}
     if (req.method === 'POST' && req.url === '/v1/orders') {
       rzp.createCalls++;
       const b = JSON.parse(body);
@@ -90,7 +97,7 @@ try {
     await new Promise((r) => setTimeout(r, 2000));
   }
 
-  const variants = (await rest('product_variants?select=id,price_paise,stock_on_hand,stock_reserved,products!inner(is_active)&is_active=eq.true&products.is_active=eq.true&stock_on_hand=gt.5&limit=1')).json;
+  const variants = (await rest('product_variants?select=id,product_id,price_paise,stock_on_hand,stock_reserved,products!inner(is_active)&is_active=eq.true&products.is_active=eq.true&stock_on_hand=gt.5&limit=1')).json;
   const v = variants[0];
   const stock = async () => (await rest(`product_variants?select=stock_on_hand,stock_reserved&id=eq.${v.id}`)).json[0];
   const before = await stock();
@@ -185,6 +192,49 @@ try {
     assert.equal(anon.status, 401);
   });
 
+  const qrKey=`qr-e2e-${randomUUID()}`,qrBody={action:'create',key:qrKey,items:[{variant_id:v.id,quantity:1}],expected_total_paise:v.price_paise};
+  await step('customer cannot create a counter QR',async()=>{assert.equal((await call('pos-qr-payment',{token,body:qrBody})).status,403);assert.equal(rzp.qrCreates,0);});
+  const promotion=await rest(`profiles?id=eq.${signup.json.user.id}`,{method:'PATCH',body:{role:'staff'}});assert.ok(promotion.status<300,'local fixture cashier promotion');
+  let counter;
+  const qrBefore=await stock();
+  await step('cashier QR reserves stock and creates one fixed-amount bill',async()=>{
+    const response=await call('pos-qr-payment',{token,body:qrBody});assert.equal(response.status,200,JSON.stringify(response.json));counter=response.json;
+    assert.equal(counter.payment_status,'pending');assert.equal(counter.receipt,null);assert.equal(rzp.qrCreates,1);assert.equal((await stock()).stock_reserved,qrBefore.stock_reserved+1);
+    const again=await call('pos-qr-payment',{token,body:qrBody});assert.equal(again.json.qr_id,counter.qr_id);assert.equal(rzp.qrCreates,1);
+  });
+  const qrPayment={id:'pay_'+randomUUID().replaceAll('-','').slice(0,14),qr_id:counter.qr_id,order_id:null,amount:v.price_paise,currency:'INR',status:'captured',method:'upi'};
+  rzp.payments.set(qrPayment.id,qrPayment);rzp.qr.get(counter.qr_id).status='closed';
+  await step('verified QR payment automatically creates the paid receipt and deducts stock once',async()=>{
+    const confirmed=await call('pos-qr-payment',{token,body:{action:'status',key:qrKey}});assert.equal(confirmed.status,200,JSON.stringify(confirmed.json));
+    assert.equal(confirmed.json.payment_status,'paid');assert.equal(confirmed.json.status,'delivered');assert.equal(confirmed.json.receipt.payments[0].provider_payment_id,qrPayment.id);
+    await call('pos-qr-payment',{token,body:{action:'status',key:qrKey}});assert.equal((await stock()).stock_on_hand,qrBefore.stock_on_hand-1);assert.equal((await stock()).stock_reserved,qrBefore.stock_reserved);
+  });
+  await step('signed QR webhook replay cannot duplicate the cashier sale',async()=>{
+    const payload=JSON.stringify({event:'qr_code.credited',payload:{qr_code:{entity:{id:counter.qr_id}},payment:{entity:qrPayment}}});
+    const response=await call('razorpay-webhook',{body:payload,headers:{'x-razorpay-signature':hmac(WEBHOOK_SECRET,payload),'x-razorpay-event-id':'evt_'+randomUUID()}});assert.equal(response.status,200,JSON.stringify(response.json));assert.equal((await stock()).stock_on_hand,qrBefore.stock_on_hand-1);
+  });
+  await step('closing an unpaid QR returns its reservation without recording payment',async()=>{
+    const key='qr-cancel-'+randomUUID();await call('pos-qr-payment',{token,body:{...qrBody,key}});
+    const closed=await call('pos-qr-payment',{token,body:{action:'cancel',key}});assert.equal(closed.status,200,JSON.stringify(closed.json));assert.equal(closed.json.status,'cancelled');assert.equal((await stock()).stock_reserved,qrBefore.stock_reserved);
+  });
+  const cashKey='cash-tender-e2e-'+randomUUID(), cashBefore=await stock();
+  const cashBody={p_items:[{variant_id:v.id,quantity:1}],p_customer_name:null,p_customer_phone:null,p_note:null,p_idempotency_key:cashKey,p_expected_total_paise:v.price_paise,p_received_paise:Number(v.price_paise)+10000};
+  await step('cash tender validates amount and creates a recoverable receipt with exact change',async()=>{
+    const rejected=await call(`${API}/rest/v1/rpc/create_cash_pos_sale`,{token,body:{...cashBody,p_received_paise:1}}); assert.equal(rejected.status,400,JSON.stringify(rejected.json));
+    assert.equal((await stock()).stock_on_hand,cashBefore.stock_on_hand);
+    const saved=await call(`${API}/rest/v1/rpc/create_cash_pos_sale`,{token,body:cashBody}); assert.equal(saved.status,200,JSON.stringify(saved.json)); assert.equal(saved.json.receipt.cash_tender.change_paise,10000);
+  });
+  await step('cash tender retry and receipt recovery do not create another sale',async()=>{
+    const replay=await call(`${API}/rest/v1/rpc/create_cash_pos_sale`,{token,body:cashBody});assert.equal(replay.json.replayed,true);
+    const receipt=await call(`${API}/rest/v1/rpc/pos_receipt_for_key`,{token,body:{p_key:cashKey}});assert.equal(receipt.json.cash_tender.received_paise,cashBody.p_received_paise);assert.equal((await stock()).stock_on_hand,cashBefore.stock_on_hand-1);
+  });
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date());
+  await step('cashier cannot read owner financial reports',async()=>{const r=await call(`${API}/rest/v1/rpc/business_sales_report`,{token,body:{p_from:day,p_to:day}});assert.equal(r.status,403);});
+  const ownerPromotion=await rest(`profiles?id=eq.${signup.json.user.id}`,{method:'PATCH',body:{role:'owner'}});assert.ok(ownerPromotion.status<300);
+  await step('owner reports use captured payments and real ledger through PostgREST',async()=>{
+    const r=await call(`${API}/rest/v1/rpc/business_sales_report`,{token,body:{p_from:day,p_to:day,p_channel:'pos',p_method:'cash',p_product:v.product_id}});assert.equal(r.status,200,JSON.stringify(r.json));assert.ok(r.json.totals.paid_orders>=1);assert.ok(r.json.methods.some(m=>m.method==='cash'));
+    const inventory=await call(`${API}/rest/v1/rpc/inventory_period_report`,{token,body:{p_from:day,p_to:day}});assert.equal(inventory.status,200);assert.ok(inventory.json.some(i=>i.variant_id===v.id));
+  });
   console.log(`e2e payments (local, mocked Razorpay API): ${passed} passed`);
 } catch (e) {
   console.error('E2E FAILED:', e.message);

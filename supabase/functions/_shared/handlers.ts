@@ -7,6 +7,7 @@ import {
 
 export interface DbError { code?: string; message: string }
 export interface Deps {
+  qr?: typeof import('./razorpay.ts').razorpayQrClient;
   env: (name: string) => string | undefined;
   getUserId: (accessToken: string) => Promise<string | null>;
   rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: any; error: DbError | null }>;
@@ -30,12 +31,12 @@ export function corsHeaders(req: Request, env: Deps['env']): Record<string, stri
   };
 }
 
-function json(status: number, body: unknown, headers: Record<string, string> = {}) {
+export function json(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
 }
 
 // Database errors raised on purpose carry a user-facing message; map them to HTTP codes.
-function dbErrorResponse(err: DbError, cors: Record<string, string>) {
+export function dbErrorResponse(err: DbError, cors: Record<string, string>) {
   if (err.code === '42501') return json(403, { error: err.message, code: 'FORBIDDEN' }, cors);
   if (err.code === 'P0002') return json(404, { error: err.message, code: 'NOT_FOUND' }, cors);
   if (err.code === 'P0001' || err.code === '22023' || err.code === '23514')
@@ -44,19 +45,19 @@ function dbErrorResponse(err: DbError, cors: Record<string, string>) {
   return json(500, { error: 'Something went wrong. Please try again.', code: 'SERVER_ERROR' }, cors);
 }
 
-async function readJson(req: Request): Promise<any> {
+export async function readJson(req: Request): Promise<any> {
   const text = await req.text();
   if (text.length > MAX_BODY) throw new Error('body too large');
   return JSON.parse(text);
 }
 
-async function authUser(req: Request, deps: Deps): Promise<string | null> {
+export async function authUser(req: Request, deps: Deps): Promise<string | null> {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   return token ? deps.getUserId(token) : null;
 }
 
 // Returns Razorpay credentials, or a reason they cannot be used. Live keys need explicit approval.
-function razorpayConfig(env: Deps['env']) {
+export function razorpayConfig(env: Deps['env']) {
   const keyId = env('RAZORPAY_KEY_ID');
   const keySecret = env('RAZORPAY_KEY_SECRET');
   const mode = keyMode(keyId);
@@ -218,7 +219,10 @@ export async function handleWebhook(req: Request, deps: Deps): Promise<Response>
     const refund = evt?.payload?.refund?.entity;
     let result: { data: any; error: DbError | null } = { data: null, error: null };
 
-    if (['payment.authorized', 'payment.captured', 'payment.failed', 'order.paid'].includes(eventType) && payment) {
+    if (eventType === 'qr_code.credited') {
+      const { processQrWebhook } = await import('./posQr.ts');
+      await processQrWebhook(evt,deps);
+    } else if (['payment.authorized', 'payment.captured', 'payment.failed', 'order.paid'].includes(eventType) && payment) {
       result = await recordPayment(deps, eventType === 'order.paid' ? { ...payment, status: 'captured' } : payment);
     } else if (eventType.startsWith('refund.') && refund) {
       const st = eventType === 'refund.processed' ? 'processed' : eventType === 'refund.failed' ? 'failed' : 'pending';

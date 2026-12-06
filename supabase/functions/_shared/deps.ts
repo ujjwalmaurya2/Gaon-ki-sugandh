@@ -1,6 +1,6 @@
 // Production dependencies for the payment handlers (Supabase Edge / Deno only).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { razorpayClient } from './razorpay.ts';
+import { razorpayClient,razorpayQrClient } from './razorpay.ts';
 import type { Deps } from './handlers.ts';
 
 const env = (name: string) => Deno.env.get(name) ?? undefined;
@@ -23,6 +23,7 @@ const admin = createClient(env('SUPABASE_URL')!, serviceKey(), {
 });
 
 export const deps: Deps = {
+  qr: (creds) => razorpayQrClient({...creds,apiBase:env('RAZORPAY_API_BASE')}),
   env,
   getUserId: async (token) => {
     const { data, error } = await admin.auth.getUser(token);

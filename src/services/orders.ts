@@ -20,12 +20,12 @@ const PAY_STATUS: Record<string, PaymentStatus> = {
 };
 const PROVIDER: Record<string, string> = { razorpay: 'Razorpay', cash: 'Cash', offline_upi: 'Offline UPI', offline_card: 'Offline Card' };
 
-const ORDER_SELECT = `id, order_number, channel, customer_id, status, payment_status, reservation_expires_at,
+const ORDER_SELECT = `id, order_number, channel, customer_id, created_by, status, payment_status, reservation_status, reservation_expires_at,
   mrp_total_paise, subtotal_paise, coupon_discount_paise, offer_discount_paise, delivery_fee_paise, handling_fee_paise,
   tax_paise, total_paise, coupon_code, contact_name, contact_phone, contact_email, delivery_address, customer_note, created_at,
   order_items(product_id, variant_id, product_name, variant_name, sku, unit_price_paise, unit_mrp_paise, quantity, line_total_paise),
   order_status_history(to_status, note, created_at),
-  payments(provider, status, offline_reference, method, provider_payment_id)`;
+  payments(provider, status, offline_reference, method, provider_payment_id, provider_qr_id)`;
 
 function mapItems(r: any, catalogue: Product[]): CartItem[] {
   return (r.order_items ?? []).map((it: any) => {
@@ -64,10 +64,14 @@ function mapOrder(r: any, catalogue: Product[]): Order {
   };
 }
 
-function mapSale(r: any): OfflineSale {
+export function mapSale(r: any): OfflineSale {
   const pay = (r.payments ?? [])[0];
   return {
     id: r.order_number, dbId: r.id, createdAt: r.created_at, customerName: r.contact_name,
+    cashierId: r.created_by ?? undefined,
+    cashReceived: r.cash_tender ? toRupees(r.cash_tender.received_paise) : undefined,
+    changeDue: r.cash_tender ? toRupees(r.cash_tender.change_paise) : undefined,
+    taxAmount: toRupees(r.tax_paise ?? 0),
     customerPhone: r.contact_phone ?? undefined, notes: r.customer_note ?? undefined,
     items: (r.order_items ?? []).map((it: any) => ({
       productId: it.product_id, productName: it.product_name, variantId: it.variant_id, variantName: it.variant_name,
@@ -75,23 +79,30 @@ function mapSale(r: any): OfflineSale {
       totalPrice: toRupees(it.line_total_paise), mrp: toRupees(it.unit_mrp_paise), quantity: it.quantity,
       sku: it.sku,
     })),
-    subtotal: toRupees(r.subtotal_paise), discount: 0, totalAmount: toRupees(r.total_paise),
-    paymentMethod: PROVIDER[pay?.provider] ?? 'Cash',
-    paymentStatus: r.payment_status === 'refunded' ? 'Refunded' : 'Paid',
-    orderSource: 'Offline / POS', referenceId: pay?.offline_reference ?? undefined,
+    subtotal: toRupees(r.subtotal_paise), discount: toRupees((r.coupon_discount_paise ?? 0) + (r.offer_discount_paise ?? 0)), totalAmount: toRupees(r.total_paise),
+    paymentMethod: pay?.provider_qr_id ? 'Razorpay UPI QR' : PROVIDER[pay?.provider] ?? 'Cash',
+    paymentStatus: PAY_STATUS[r.payment_status] ?? 'Unpaid',
+    orderSource: 'Offline / POS', referenceId: pay?.provider_payment_id ?? pay?.offline_reference ?? undefined,
   };
 }
 
 // Customers get their own orders; staff get the most recent orders of everyone (RLS).
 // shortcut: staff views load the latest 500 orders; add server-side paging once volume grows.
 export async function fetchOrders(catalogue: Product[]): Promise<{ online: Order[]; pos: OfflineSale[] }> {
-  const { data, error } = await requireSupabase().from('orders').select(ORDER_SELECT)
+  let { data, error } = await requireSupabase().from('orders').select(ORDER_SELECT)
     .order('created_at', { ascending: false }).limit(500);
+  if(error&&['42703','PGRST204'].includes(error.code)){
+    const legacy=await requireSupabase().from('orders').select(ORDER_SELECT.replace(', provider_qr_id','')).order('created_at',{ascending:false}).limit(500);
+    data=legacy.data as typeof data;error=legacy.error;
+  }
   if (error) fail(error);
   const rows = data ?? [];
+  const posIds = rows.filter(r => r.channel === 'pos').map(r => r.id);
+  const tenders = posIds.length ? await requireSupabase().from('pos_cash_tenders').select('order_id, received_paise, change_paise').in('order_id', posIds) : null;
+  const cashByOrder = new Map((tenders?.data ?? []).map(t => [t.order_id, t]));
   return {
     online: rows.filter((r) => r.channel === 'online').map((r) => mapOrder(r, catalogue)),
-    pos: rows.filter((r) => r.channel === 'pos').map(mapSale),
+    pos: rows.filter((r) => r.channel === 'pos' && (['refunded','partially_refunded'].includes(r.payment_status) || (r.payment_status==='paid' && r.reservation_status==='committed'))).map(r => mapSale({ ...r, cash_tender: cashByOrder.get(r.id) })),
   };
 }
 
@@ -108,7 +119,7 @@ export async function updateOrderStatus(dbId: string, status: OrderStatus, note?
 }
 
 export type PosMethod = 'cash' | 'offline_upi' | 'offline_card';
-export interface PosQuote {total_paise:number;mrp_total_paise:number;subtotal_paise:number;lines:{product_id:string;variant_id:string;product_name:string;variant_name:string;sku:string;quantity:number;unit_price_paise:number;unit_mrp_paise:number;line_total_paise:number}[]}
+export interface PosQuote {cash_tender_available?:boolean;qr_available?:boolean;total_paise:number;mrp_total_paise:number;subtotal_paise:number;lines:{product_id:string;variant_id:string;product_name:string;variant_name:string;sku:string;quantity:number;unit_price_paise:number;unit_mrp_paise:number;line_total_paise:number}[]}
 export async function quotePosSale(items:{variant_id:string;quantity:number}[]):Promise<PosQuote> {
   const {data,error}=await requireSupabase().rpc('quote_pos_sale',{p_items:items});if(error)fail(error);return data;
 }
@@ -117,9 +128,17 @@ export async function recoverPosSale(key:string):Promise<OfflineSale|null> {
 }
 export async function createPosSale(input: {
   items: { variant_id: string; quantity: number }[]; method: PosMethod; reference?: string;
-  customerName?: string; customerPhone?: string; note?: string; idempotencyKey: string; expectedTotalPaise:number;
+  customerName?: string; customerPhone?: string; note?: string; idempotencyKey: string; expectedTotalPaise:number; cashReceivedPaise?: number;
 }): Promise<OfflineSale> {
   if(!navigator.onLine)throw new BackendError('Reconnect before recording a sale. Nothing has been submitted.');
+  if (input.method === 'cash' && input.cashReceivedPaise != null) {
+    const { data, error } = await requireSupabase().rpc('create_cash_pos_sale', {
+      p_items: input.items, p_customer_name: input.customerName || null, p_customer_phone: input.customerPhone || null,
+      p_note: input.note || null, p_idempotency_key: input.idempotencyKey, p_expected_total_paise: input.expectedTotalPaise, p_received_paise: input.cashReceivedPaise,
+    });
+    if (error) fail(error);
+    return mapSale(data.receipt);
+  }
   const { data, error } = await requireSupabase().rpc('create_barcode_pos_sale', {
     p_items: input.items, p_payment_method: input.method, p_reference: input.reference || null,
     p_customer_name: input.customerName || null, p_customer_phone: input.customerPhone || null,
@@ -133,7 +152,7 @@ export async function createPosSale(input: {
 // ---------------------------------------------------------------------------
 // Online checkout
 // ---------------------------------------------------------------------------
-async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> {
+export async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await requireSupabase().functions.invoke(fn, { body });
   if (error) {
     let msg = 'Could not reach the payment server. Check your connection and try again.';
@@ -200,14 +219,16 @@ const MOVEMENT_LABEL: Record<string, string> = {
 };
 export async function fetchInventoryLog(): Promise<InventoryMovementLog[]> {
   const { data, error } = await requireSupabase().from('inventory_movements')
-    .select('id, created_at, movement_type, on_hand_change, reserved_change, on_hand_after, reason, order_id, product_variants(sku, name, product_id, products(name)), orders(order_number)')
+    .select('id, created_at, movement_type, on_hand_change, reserved_change, on_hand_after, reserved_after, actor_id, reason, order_id, product_variants(sku, name, product_id, products(name)), orders(order_number)')
     .order('id', { ascending: false }).limit(300);
   if (error) fail(error);
   return (data ?? []).map((m: any) => ({
     id: String(m.id), timestamp: m.created_at, productId: m.product_variants?.product_id ?? '',
+    actorId: m.actor_id ?? undefined, movementType: m.movement_type, physicalChange: m.on_hand_change,
+    previousStock: m.on_hand_after - m.on_hand_change, reservedAfter: m.reserved_after, reservedChange: m.reserved_change,
     productName: m.product_variants?.products?.name ?? '', variantName: m.product_variants?.name ?? '',
     sku: m.product_variants?.sku ?? '',
-    change: m.on_hand_change !== 0 ? m.on_hand_change : -m.reserved_change,
+    change: m.on_hand_change - m.reserved_change,
     resultingStock: m.on_hand_after,
     reason: (MOVEMENT_LABEL[m.movement_type] ?? m.movement_type) + (m.reason ? ` — ${m.reason}` : ''),
     referenceId: m.orders?.order_number ?? undefined,

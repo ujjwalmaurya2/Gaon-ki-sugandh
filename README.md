@@ -61,6 +61,7 @@ Open the URL Vite prints (normally http://localhost:5173).
 
 - [docs/ENV_SETUP.md](docs/ENV_SETUP.md) — every setting, where to get it, where it goes
 - [docs/BARCODE_POS_SETUP.md](docs/BARCODE_POS_SETUP.md) — barcode migration, label printing, scanner and POS setup (Hinglish)
+- [docs/POS_QR_SETUP.md](docs/POS_QR_SETUP.md) — cashier Razorpay QR, automatic verification and receipt setup
 - [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) — project, migrations, first owner, auth emails
 - [docs/RAZORPAY_SETUP.md](docs/RAZORPAY_SETUP.md) — test keys, webhook, test procedure, going live
 - [docs/TESTING.md](docs/TESTING.md) — test suites and latest results
@@ -68,6 +69,8 @@ Open the URL Vite prints (normally http://localhost:5173).
 - [docs/PRODUCTION_IMPLEMENTATION_STATUS.md](docs/PRODUCTION_IMPLEMENTATION_STATUS.md) — what is done, verified, and blocked
 
 ## Project layout
+
+New business workflows and deployment checklist: [Business platform additions](docs/BUSINESS_PLATFORM_ADDITIONS.md).
 
 ```
 src/                     React + TypeScript storefront and admin (Vite)

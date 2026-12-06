@@ -205,10 +205,15 @@ export async function deleteProduct(productId: string): Promise<boolean> {
 }
 
 export type ManualMovement = 'opening' | 'purchase' | 'adjustment' | 'damage' | 'return';
-export async function adjustInventory(variantId: string, type: ManualMovement, quantity: number, reason: string) {
+export async function adjustInventory(variantId: string, type: ManualMovement, quantity: number, reason: string, key = newKey()) {
   const { error } = await requireSupabase().rpc('adjust_inventory', {
-    p_variant_id: variantId, p_type: type, p_quantity: quantity, p_reason: reason, p_idempotency_key: newKey(),
+    p_variant_id: variantId, p_type: type, p_quantity: quantity, p_reason: reason, p_idempotency_key: key,
   });
+  if (error) fail(error);
+}
+
+export async function setInventoryCount(variantId: string, expected: number, count: number, reason: string, key: string) {
+  const { error } = await requireSupabase().rpc('set_inventory_count', { p_variant: variantId, p_expected: expected, p_count: count, p_reason: reason, p_key: key });
   if (error) fail(error);
 }
 

@@ -274,7 +274,7 @@ export const CheckoutModal: React.FC = () => {
             </div>
           )}
           {step === 1 && supabase && !userId && (
-            <SignInPanel heading="Sign in with your email to place and track your order." />
+            <SignInPanel heading="Continue with Google to place and track your order." />
           )}
           {step === 1 && supabase && userId && (
             <div className="space-y-4">

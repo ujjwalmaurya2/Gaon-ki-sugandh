@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../../context/StoreContext';
+import { adjustInventory, newKey, setInventoryCount, type ManualMovement } from '../../services/store';
+import { downloadCsv } from '../../utils/csv';
 import { 
   Package, 
   Plus, 
@@ -19,7 +21,8 @@ export const InventoryTab: React.FC = () => {
   const { 
     products, 
     adjustStock, 
-    setExactStock, 
+    refreshCatalogue,
+    refreshInventoryLog,
     inventoryLogs, 
     showToast 
   } = useStore();
@@ -34,6 +37,8 @@ export const InventoryTab: React.FC = () => {
   } | null>(null);
 
   const [exactStockInput, setExactStockInput] = useState<number>(0);
+  const [countReason, setCountReason] = useState(''), [countKey, setCountKey] = useState(newKey), [countBusy, setCountBusy] = useState(false);
+  const [movementVariant, setMovementVariant] = useState(''), [movementType, setMovementType] = useState<ManualMovement>('purchase'), [movementQuantity, setMovementQuantity] = useState('1'), [movementReason, setMovementReason] = useState(''), [movementBusy, setMovementBusy] = useState(false), [movementKey, setMovementKey] = useState(newKey);
 
   // Flatten products into variant rows
   const allInventoryRows = products.flatMap((product) =>
@@ -72,12 +77,22 @@ export const InventoryTab: React.FC = () => {
       currentStock: row.onHand,
     });
     setExactStockInput(row.onHand);
+    setCountReason(''); setCountKey(newKey());
   };
 
-  const handleSaveExact = () => {
+  const handleSaveExact = async () => {
     if (!editingStockItem) return;
-    setExactStock(editingStockItem.productId, editingStockItem.variantId, exactStockInput);
-    setEditingStockItem(null);
+    if (countReason.trim().length < 3) { showToast('Enter a count correction reason (at least 3 characters).', 'warning'); return; }
+    setCountBusy(true);
+    try { await setInventoryCount(editingStockItem.variantId, editingStockItem.currentStock, exactStockInput, countReason.trim(), countKey); setEditingStockItem(null); showToast('Physical count recorded', 'success'); await Promise.all([refreshCatalogue(), refreshInventoryLog()]); }
+    catch (e) { showToast((e as Error).message, 'error'); }
+    finally { setCountBusy(false); }
+  };
+
+  const quickAdjust = (row: typeof allInventoryRows[0], change: number) => {
+    const reason = prompt(`Reason for ${change > 0 ? '+' : ''}${change} units: ${row.productName} (${row.variantName})`);
+    if (!reason || reason.trim().length < 3) return;
+    void adjustStock(row.productId, row.variantId, change, reason.trim(), 'adjustment');
   };
 
   return (
@@ -151,6 +166,25 @@ export const InventoryTab: React.FC = () => {
       )}
 
       {/* Main Content: Inventory Table OR History Log */}
+      {activeTab === 'inventory' && <form onSubmit={async e => {
+        e.preventDefault(); if (movementBusy) return;
+        const quantity = Number(movementQuantity);
+        if (!Number.isInteger(quantity) || !quantity || Math.abs(quantity) > 100000 || (movementType !== 'adjustment' && quantity < 0)) { showToast('Enter a valid whole-unit quantity.', 'warning'); return; }
+        setMovementBusy(true);
+        try { await adjustInventory(movementVariant, movementType, quantity, movementReason.trim(), movementKey); setMovementKey(newKey()); setMovementReason(''); showToast('Stock movement recorded', 'success'); await Promise.all([refreshCatalogue(), refreshInventoryLog()]); }
+        catch (e) { showToast((e as Error).message, 'error'); }
+        finally { setMovementBusy(false); }
+      }} className="bg-white border rounded-2xl p-4 space-y-3 text-xs">
+        <h3 className="font-black">Record stock receipt, damage, expiry or return</h3>
+        <fieldset disabled={movementBusy} className="flex flex-wrap gap-3 items-end">
+          <label>Pack<select required value={movementVariant} onChange={e => { setMovementVariant(e.target.value); setMovementKey(newKey()); }} className="block max-w-64 border p-2 rounded-lg"><option value="">Choose pack</option>{allInventoryRows.map(r => <option key={r.variantId} value={r.variantId}>{r.productName} · {r.variantName}</option>)}</select></label>
+          <label>Movement<select value={movementType} onChange={e => { setMovementType(e.target.value as ManualMovement); setMovementKey(newKey()); }} className="block border p-2 rounded-lg"><option value="purchase">Purchase / stock in</option><option value="damage">Damaged / expired / loss (stock out)</option><option value="return">Physical customer return (stock in)</option><option value="adjustment">Count correction (+ or −)</option></select></label>
+          <label>Whole units<input required type="number" step="1" min={movementType === 'adjustment' ? -100000 : 1} max={100000} value={movementQuantity} onChange={e => { setMovementQuantity(e.target.value); setMovementKey(newKey()); }} className="block w-28 border p-2 rounded-lg" /></label>
+          <label className="flex-1 min-w-48">Reason / supplier / return reference<input required minLength={3} maxLength={500} value={movementReason} onChange={e => setMovementReason(e.target.value)} className="block w-full border p-2 rounded-lg" /></label>
+          <button className="px-4 py-2 rounded-xl bg-brand-green text-white font-bold">{movementBusy ? 'Saving…' : 'Record movement'}</button>
+        </fieldset>
+        <p className="text-brand-muted">Damage/expiry removes physical stock. Returns here record goods only, without issuing a refund. Do not restock the same return again through order reversal.</p>
+      </form>}
       {activeTab === 'inventory' ? (
         <div className="space-y-4">
           {/* Search bar */}
@@ -240,7 +274,7 @@ export const InventoryTab: React.FC = () => {
                         <td className="py-3 px-4">
                           <div className="flex items-center justify-center gap-1">
                             <button
-                              onClick={() => adjustStock(row.productId, row.variantId, -1, 'Manual Adjustment')}
+                              onClick={() => quickAdjust(row, -1)}
                               disabled={row.stock <= 0}
                               className="px-2 py-1 bg-brand-bg hover:bg-gray-200 disabled:opacity-30 rounded-lg text-xs font-black transition-colors"
                               title="Decrease 1"
@@ -248,21 +282,21 @@ export const InventoryTab: React.FC = () => {
                               -1
                             </button>
                             <button
-                              onClick={() => adjustStock(row.productId, row.variantId, 1, 'Manual Adjustment')}
+                              onClick={() => quickAdjust(row, 1)}
                               className="px-2 py-1 bg-brand-greenLight hover:bg-emerald-100 text-brand-green rounded-lg text-xs font-black transition-colors"
                               title="Add 1"
                             >
                               +1
                             </button>
                             <button
-                              onClick={() => adjustStock(row.productId, row.variantId, 5, 'Manual Adjustment')}
+                              onClick={() => quickAdjust(row, 5)}
                               className="px-2 py-1 bg-brand-greenLight hover:bg-emerald-100 text-brand-green rounded-lg text-xs font-black transition-colors"
                               title="Add 5"
                             >
                               +5
                             </button>
                             <button
-                              onClick={() => adjustStock(row.productId, row.variantId, 10, 'Manual Adjustment')}
+                              onClick={() => quickAdjust(row, 10)}
                               className="px-2 py-1 bg-brand-green hover:bg-brand-greenDark text-white rounded-lg text-xs font-black transition-colors"
                               title="Add 10"
                             >
@@ -293,7 +327,7 @@ export const InventoryTab: React.FC = () => {
         <div className="bg-white rounded-2xl border border-brand-border overflow-hidden shadow-xs">
           <div className="p-4 border-b border-brand-border flex items-center justify-between">
             <h3 className="text-sm font-black text-brand-dark">Stock Movement Audit Trail</h3>
-            <span className="text-xs text-brand-muted">Showing all chronological stock adjustments</span>
+            <button className="text-xs underline" onClick={() => downloadCsv('inventory-movements.csv', [['Time (IST)', 'Product', 'Pack', 'SKU', 'Type', 'Actor ID', 'Physical before', 'Physical change', 'Physical after', 'Reserved change', 'Reserved after', 'Reason', 'Order'], ...inventoryLogs.map(l => [new Date(l.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }), l.productName, l.variantName, l.sku, l.movementType, l.actorId, l.previousStock, l.physicalChange, l.resultingStock, l.reservedChange, l.reservedAfter, l.reason, l.referenceId])])}>Export loaded movements CSV (latest 300)</button>
           </div>
 
           <div className="overflow-x-auto">
@@ -303,7 +337,10 @@ export const InventoryTab: React.FC = () => {
                   <th className="py-3 px-4">Timestamp</th>
                   <th className="py-3 px-4">Item & Variant</th>
                   <th className="py-3 px-4">Reason / Order Ref</th>
-                  <th className="py-3 px-4">Stock Change</th>
+                  <th className="py-3 px-4">Availability change</th>
+                  <th className="py-3 px-4">Actor</th>
+                  <th className="py-3 px-4">Physical before → after</th>
+                  <th className="py-3 px-4">Reserved change / after</th>
                   <th className="py-3 px-4 text-right">Resulting Stock</th>
                 </tr>
               </thead>
@@ -313,8 +350,7 @@ export const InventoryTab: React.FC = () => {
                   return (
                     <tr key={log.id} className="hover:bg-brand-bg/40 transition-colors">
                       <td className="py-3 px-4 text-brand-muted text-[11px]">
-                        {new Date(log.timestamp).toLocaleDateString()}{' '}
-                        {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(log.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
                       </td>
                       <td className="py-3 px-4">
                         <span className="font-bold text-brand-dark block">{log.productName}</span>
@@ -336,6 +372,9 @@ export const InventoryTab: React.FC = () => {
                           <span>{isPositive ? `+${log.change}` : log.change}</span>
                         </span>
                       </td>
+                      <td className="py-3 px-4 font-mono text-[10px]" title={log.actorId}>{log.actorId?.slice(0, 8) || 'System'}</td>
+                      <td className="py-3 px-4">{log.previousStock} → {log.resultingStock} ({(log.physicalChange ?? 0) > 0 ? '+' : ''}{log.physicalChange ?? 0})</td>
+                      <td className="py-3 px-4">{log.reservedChange ?? 0} / {log.reservedAfter ?? 0}</td>
                       <td className="py-3 px-4 text-right font-black text-brand-dark">
                         {log.resultingStock} units
                       </td>
@@ -382,11 +421,13 @@ export const InventoryTab: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSaveExact}
+                disabled={countBusy || countReason.trim().length < 3}
                 className="px-4 py-1.5 bg-brand-green hover:bg-brand-greenDark text-white rounded-xl text-xs font-bold"
               >
                 Update Stock
               </button>
             </div>
+            <label className="block text-xs font-bold">Count correction reason<input required minLength={3} maxLength={500} value={countReason} onChange={e => setCountReason(e.target.value)} className="block border rounded-xl p-2 mt-1 w-full" /></label>
           </div>
         </div>
       )}

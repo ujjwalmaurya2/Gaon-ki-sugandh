@@ -1,4 +1,5 @@
 import React from 'react';
+import { PolicyLinks } from './PolicyLinks';
 import { useStore } from '../../context/StoreContext';
 import { CATEGORIES } from '../../data/mockData';
 import { BRAND_CONTACT, BRAND_SLOGANS } from '../../data/brandInfo';
@@ -158,6 +159,7 @@ export const Footer: React.FC = () => {
         </div>
 
         {/* Bottom Copyright */}
+        <PolicyLinks />
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-brand-muted gap-2 text-center sm:text-left">
           <p>© 2026 Gaon Ki Sugandh • 7/7, Lohia Marg, Civil Lines, Prayagraj.</p>
           <div className="flex items-center gap-2 bg-brand-yellowPale px-3 py-1 rounded-full border border-brand-yellow/50 text-[10px] text-brand-dark font-medium">

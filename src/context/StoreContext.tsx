@@ -74,6 +74,7 @@ interface StoreContextType {
 
   // Inventory
   inventoryLogs: InventoryMovementLog[];
+  refreshInventoryLog: () => Promise<void>;
   adjustStock: (productId: string, variantId: string, change: number, reason: string, type?: store.ManualMovement) => Promise<void>;
   setExactStock: (productId: string, variantId: string, exactStock: number) => Promise<void>;
 
@@ -1168,7 +1169,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         cart, addToCart, removeFromCart, updateCartQuantity, clearCart,
         cartCount, cartTotal, cartMrpTotal, cartSavings, isCartOpen, setIsCartOpen,
         orders, refreshOrders, updateOrderStatus, cancelOrder, getOrderById,
-        inventoryLogs, adjustStock, setExactStock,
+        inventoryLogs, refreshInventoryLog, adjustStock, setExactStock,
         coupons, appliedCoupon, applyCoupon, removeCoupon, addCoupon, toggleCouponActive,
         settings, updateSettings, notifications,
         deliveryLocation, setDeliveryLocation, isPincodeServiceable,

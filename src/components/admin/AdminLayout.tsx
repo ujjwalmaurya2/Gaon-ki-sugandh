@@ -101,7 +101,7 @@ export const AdminLayout: React.FC = () => {
             <h1 className="text-base font-black text-brand-dark">Store admin</h1>
           </div>
           {!userId ? (
-            <SignInPanel heading="Sign in with your staff or owner email." />
+            <SignInPanel heading="Continue with your staff or owner Google account." />
           ) : (
             <div className="space-y-3 text-xs text-brand-dark">
               <p>

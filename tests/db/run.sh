@@ -28,4 +28,6 @@ SQL
 for f in tests/db/*.test.sql; do echo "== test $f"; run_sql < "$f" || { [ -n "${DEBUG_SQL:-}" ] && run_sql < "$DEBUG_SQL"; exit 1; }; done
 echo "== concurrency"; source tests/db/concurrency.sh
 echo "== barcode retry concurrency"; source tests/pos/concurrency.sh
+echo "== QR payment concurrency"; source tests/pos/qr-concurrency.sh
+echo "== cash tender concurrency"; source tests/pos/business-concurrency.sh
 echo "ALL DB TESTS PASSED"

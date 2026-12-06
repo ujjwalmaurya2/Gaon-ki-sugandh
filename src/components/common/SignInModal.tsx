@@ -1,16 +1,13 @@
 import React, { useState } from 'react';
-import { X, Mail, KeyRound, AlertCircle } from 'lucide-react';
+import { X, AlertCircle } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import { sendEmailCode, verifyEmailCode, signInWithGoogle } from '../../services/account';
+import { signInWithGoogle } from '../../services/account';
 import { supabase } from '../../lib/supabase';
 import { ProductLoadingAnimation } from './ProductLoadingAnimation';
 
-// Multi-provider sign-in for customers, staff and the owner (Google OAuth + Email OTP).
-export const SignInPanel: React.FC<{ onDone?: () => void; heading?: string }> = ({ onDone, heading }) => {
+// Shared Google sign-in for customers, staff and the owner.
+export const SignInPanel: React.FC<{ heading?: string }> = ({ heading }) => {
   const { showToast } = useStore();
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,44 +26,6 @@ export const SignInPanel: React.FC<{ onDone?: () => void; heading?: string }> = 
     }
   };
 
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!supabase) {
-      showToast('Preview Mode: Email Login requires Supabase configured in .env.local', 'warning');
-      return;
-    }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
-      setError('Enter a valid email address');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await sendEmailCode(email);
-      setSent(true);
-      showToast(`Code sent to ${email.trim()}`, 'success');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send the code');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const verify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await verifyEmailCode(email, code);
-      showToast('Signed in successfully', 'success');
-      onDone?.();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'That code did not work');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="space-y-4">
       {heading && <p className="text-xs font-bold text-brand-dark">{heading}</p>}
@@ -75,12 +34,11 @@ export const SignInPanel: React.FC<{ onDone?: () => void; heading?: string }> = 
         <div className="p-3 bg-amber-50 rounded-xl border border-amber-300 text-amber-900 text-xs font-semibold flex gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
           <span>
-            <strong>Preview Mode:</strong> Connect Supabase in <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[11px]">.env.local</code> to enable real Google and Email authentication.
+            <strong>Preview Mode:</strong> Connect Supabase in <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[11px]">.env.local</code> to enable Google authentication.
           </span>
         </div>
       )}
 
-      {!sent ? (
         <div className="space-y-3">
           {/* Google Sign-In */}
           <button
@@ -110,76 +68,7 @@ export const SignInPanel: React.FC<{ onDone?: () => void; heading?: string }> = 
             <span>Continue with Google</span>
           </button>
 
-          {/* Divider */}
-          <div className="relative flex items-center justify-center py-1">
-            <div className="border-t border-brand-border w-full" />
-            <span className="bg-white px-3 text-[10px] font-bold text-brand-muted uppercase tracking-wider absolute">
-              Or with Email
-            </span>
-          </div>
-
-          {/* Email OTP Sign-in */}
-          <form onSubmit={send} className="space-y-3">
-            <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
-              Email address
-              <div className="mt-1 flex items-center border border-brand-border rounded-xl focus-within:border-brand-green">
-                <Mail className="w-4 h-4 text-brand-muted ml-3" aria-hidden />
-                <input
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="flex-1 px-3 py-2.5 text-sm font-medium outline-none rounded-xl normal-case tracking-normal"
-                />
-              </div>
-            </label>
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full py-2.5 bg-brand-green hover:bg-brand-greenDark text-white text-xs font-black rounded-xl disabled:opacity-50 transition-colors shadow-blinkit"
-            >
-              {busy ? 'Please wait…' : 'Send sign-in code'}
-            </button>
-          </form>
         </div>
-      ) : (
-        <form onSubmit={verify} className="space-y-3">
-          <p className="text-xs text-brand-muted">
-            We emailed a 6-digit code to <strong className="text-brand-dark">{email.trim()}</strong>. You can also tap the link in that email.
-          </p>
-          <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
-            Sign-in code
-            <div className="mt-1 flex items-center border border-brand-border rounded-xl focus-within:border-brand-green">
-              <KeyRound className="w-4 h-4 text-brand-muted ml-3" aria-hidden />
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={10}
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                className="flex-1 px-3 py-2.5 text-base font-black tracking-[0.4em] outline-none rounded-xl"
-              />
-            </div>
-          </label>
-          <button
-            type="submit"
-            disabled={busy || code.length < 6}
-            className="w-full py-2.5 bg-brand-green hover:bg-brand-greenDark text-white text-xs font-black rounded-xl disabled:opacity-50 transition-colors shadow-blinkit"
-          >
-            {busy ? 'Please wait…' : 'Verify & sign in'}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setSent(false); setCode(''); }}
-            className="w-full text-[11px] font-bold text-brand-green hover:underline"
-          >
-            Use a different email
-          </button>
-        </form>
-      )}
       {busy && <div className="text-xs text-brand-muted"><ProductLoadingAnimation variant="inline" label="Connecting securely…" /></div>}
       {error && <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>}
     </div>
@@ -208,7 +97,7 @@ export const SignInModal: React.FC = () => {
             <X className="w-5 h-5" />
           </button>
         </div>
-        <SignInPanel onDone={() => setIsSignInOpen(false)} />
+        <SignInPanel />
       </div>
     </div>
   );

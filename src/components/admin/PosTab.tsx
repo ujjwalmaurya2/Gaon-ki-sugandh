@@ -15,6 +15,11 @@ import { lookupPosBarcode } from '../../services/barcodes';
 import { addPosItem, changePosQty, posSubtotal } from '../../pos/cart';
 import { readPendingBill, savePendingBill, clearPendingBill } from '../../pos/pendingBill';
 import { PosScanner } from './PosScanner';
+import { PosQrPanel } from './PosQrPanel';
+import { PosDrafts } from './PosDrafts';
+import { cashPaise } from '../../pos/money';
+import { fetchBusinessSettings, type BusinessSettings } from '../../services/business';
+import { readQrKey, saveQrKey, clearQrKey } from '../../services/posQr';
 import './PosReceipt.css';
 import {
   Search,
@@ -40,6 +45,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
   onAssignBarcode,
 }) => {
   const {
+    profile,
     products,
     offlineSales,
     settings,
@@ -60,6 +66,8 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
   const [posCart, setPosCart] = useState<OfflineSaleItem[]>([]);
   const cartRef = useRef<OfflineSaleItem[]>([]);
   const [pending, setPending] = useState(readPendingBill);
+  const [qrKey, setQrKey] = useState(readQrKey);
+  const [qrStart, setQrStart] = useState<Record<string, unknown> | undefined>();
   const [quote, setQuote] = useState<PosQuote | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const quotingRef = useRef(false),
@@ -86,21 +94,24 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
   const [customerNotes, setCustomerNotes] = useState('');
 
   // Payment recording modal state
-  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(() => !!qrKey);
   const [isPaymentSuccess, setIsPaymentSuccess] = useState(false);
   const [completedSale, setCompletedSale] = useState<OfflineSale | null>(null);
-  const [payMethod, setPayMethod] = useState<PosMethod>(pending?.method ?? 'cash');
+  const [payMethod, setPayMethod] = useState<PosMethod | 'razorpay_qr'>(
+    pending?.method ?? 'razorpay_qr',
+  );
   const [payReference, setPayReference] = useState('');
+  const [cashReceived, setCashReceived] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   // One idempotency key per bill: a retried "Record sale" can never deduct stock twice.
-  const [billKey, setBillKey] = useState(() => pending?.key ?? newKey());
+  const [billKey, setBillKey] = useState(() => qrKey ?? pending?.key ?? newKey());
 
   // Receipt Modal State (for viewing historical or just completed receipt)
   const [receiptToView, setReceiptToView] = useState<OfflineSale | null>(null);
   const paymentOpenRef = useRef(false);
   useEffect(() => {
-    paymentOpenRef.current = isPaymentModalOpen || !!receiptToView || !!pending;
-  }, [isPaymentModalOpen, receiptToView, pending]);
+    paymentOpenRef.current = isPaymentModalOpen || !!receiptToView || !!pending || !!qrKey;
+  }, [isPaymentModalOpen, receiptToView, pending, qrKey]);
 
   // Filter products for POS terminal
   const filteredProducts = useMemo(() => {
@@ -135,7 +146,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
     setQuote(null);
   };
   const canEdit = () => {
-    if (recordingRef.current || quotingRef.current || pending) {
+    if (recordingRef.current || quotingRef.current || pending || qrKey) {
       showToast(
         'Resolve the pending bill before changing its items. Retry uses the same bill key.',
         'warning',
@@ -182,6 +193,13 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
       /* A confirmed receipt is still valid if storage is unavailable. */
     }
     setPending(null);
+    try {
+      clearQrKey();
+    } catch {
+      /* An already-confirmed payment stays recoverable with the same key. */
+    }
+    setQrKey(null);
+    setQrStart(undefined);
     clearPosCart(true);
     setPayReference('');
     setBillKey(newKey());
@@ -216,6 +234,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
       recordingRef.current ||
       quotingRef.current ||
       pending ||
+      qrKey ||
       isPaymentModalOpen ||
       receiptToView
     )
@@ -228,6 +247,11 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
   };
   const handleProceedToPayment = async () => {
     if (quotingRef.current || recordingRef.current) return;
+    if (qrKey) {
+      setIsPaymentModalOpen(true);
+      setIsPaymentSuccess(false);
+      return;
+    }
     if (!navigator.onLine) {
       showToast(
         'Reconnect to validate prices and stock before checkout. No sale has been recorded.',
@@ -268,6 +292,8 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
       cartRef.current = items;
       setPosCart(items);
       setQuote(priced);
+      setCashReceived(String((pending?.cashReceivedPaise ?? priced.total_paise) / 100));
+      if (!pending) setPayMethod(priced.qr_available ? 'razorpay_qr' : 'cash');
       setIsPaymentSuccess(false);
       setCompletedSale(null);
       paymentOpenRef.current = true;
@@ -289,8 +315,35 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
       showToast('Review current server prices before recording.', 'warning');
       return;
     }
+    if (payMethod === 'razorpay_qr') {
+      try {
+        saveQrKey(billKey);
+        setQrStart({
+          items: cartRef.current.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
+          expected_total_paise: quote.total_paise,
+          contact: {
+            name: customerName.trim(),
+            phone: customerPhone.trim(),
+            note: customerNotes.trim(),
+          },
+        });
+        setQrKey(billKey);
+        paymentOpenRef.current = true;
+      } catch {
+        showToast(
+          'This browser cannot save the payment recovery key. Enable session storage before starting QR payment.',
+          'error',
+        );
+      }
+      return;
+    }
     if (payMethod !== 'cash' && !payReference.trim()) {
       showToast('Enter the UPI / card reference', 'warning');
+      return;
+    }
+    const tender = pending?.cashReceivedPaise ?? cashPaise(cashReceived);
+    if (payMethod === 'cash' && quote.cash_tender_available && (tender == null || tender < quote.total_paise)) {
+      showToast('Enter cash received, at least equal to the bill total.', 'warning');
       return;
     }
     recordingRef.current = true;
@@ -301,6 +354,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
         items: cartRef.current.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
         expectedTotalPaise: quote.total_paise,
         method: payMethod,
+        ...(payMethod === 'cash' && quote.cash_tender_available ? { cashReceivedPaise: tender! } : {}),
       };
       // Only non-sensitive bill identifiers/items are kept, never customer or payment references.
       savePendingBill(savedPending);
@@ -314,6 +368,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
         note: customerNotes.trim(),
         idempotencyKey: billKey,
         expectedTotalPaise: quote.total_paise,
+        cashReceivedPaise: savedPending.cashReceivedPaise,
       });
       finishSale(sale);
     } catch (e) {
@@ -338,11 +393,35 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
   };
 
   const handleReverseSale = (sale: OfflineSale) => {
+    if (sale.paymentMethod === 'Razorpay UPI QR') {
+      showToast(
+        'Refund this payment in Razorpay first. After the refund is confirmed, use Restock refunded bill here.',
+        'warning',
+      );
+      return;
+    }
     const reason = prompt(
       `Reverse bill #${sale.id}? Stock goes back and the payment is marked refunded (hand the money back to the customer).\n\nReason:`,
       'Customer return',
     );
     if (reason !== null) cancelOrder(sale.id, reason || 'POS sale reversed');
+  };
+  const closeQrBill = () => {
+    try {
+      clearQrKey();
+    } catch {
+      showToast(
+        'Could not clear the old payment recovery key. Reload and check the bill before continuing.',
+        'error',
+      );
+      return;
+    }
+    setQrKey(null);
+    setQrStart(undefined);
+    setBillKey(newKey());
+    setQuote(null);
+    setIsPaymentModalOpen(false);
+    void refreshCatalogue();
   };
 
   // Metrics for offline sales
@@ -478,10 +557,28 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
       </div>
 
       {/* Main Terminal View */}
+      {profile?.id && <PosDrafts key={profile.id} account={profile.id} items={posCart} products={products}
+        locked={!!pending || !!qrKey || isRecording || isQuoting || isPaymentModalOpen || !!receiptToView}
+        onError={message => showToast(message, 'warning')}
+        onRestore={items => { if (canEdit()) { commitCart(items); setBillKey(newKey()); setCustomerName(''); setCustomerPhone(''); setCustomerNotes(''); } }} />}
       {!online && (
         <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs">
           Offline: cached barcode lookup and cart drafts only. Stock and prices may be stale.
           Payments and sales cannot be recorded.
+        </p>
+      )}
+      {qrKey && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">
+          A Razorpay QR bill is waiting for confirmation.{' '}
+          <button
+            className="font-bold underline"
+            onClick={() => {
+              setIsPaymentModalOpen(true);
+              setIsPaymentSuccess(false);
+            }}
+          >
+            Resume QR payment
+          </button>
         </p>
       )}
       {pending && (
@@ -500,7 +597,8 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
             !receiptToView &&
             !isQuoting &&
             !isRecording &&
-            !pending
+            !pending &&
+            !qrKey
           }
           onScan={handleScan}
           onManual={() => searchInput.current?.focus()}
@@ -926,14 +1024,26 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
                           <Printer className="w-3.5 h-3.5" />
                           <span>Print Receipt</span>
                         </button>
-                        {sale.paymentStatus === 'Paid' && (
+                        {(sale.paymentStatus === 'Paid' ||
+                          (sale.paymentStatus === 'Refunded' &&
+                            sale.paymentMethod === 'Razorpay UPI QR')) && (
                           <button
-                            onClick={() => handleReverseSale(sale)}
+                            onClick={() =>
+                              sale.paymentStatus === 'Refunded'
+                                ? cancelOrder(sale.id, 'Razorpay refund confirmed; return stock')
+                                : handleReverseSale(sale)
+                            }
                             className="ml-1.5 px-3 py-1.5 bg-white hover:bg-red-50 border border-red-200 rounded-xl text-xs font-bold text-red-600 inline-flex items-center gap-1.5"
                             title="Audited reversal: restocks items and records an offline refund"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Reverse</span>
+                            <span>
+                              {sale.paymentStatus === 'Refunded'
+                                ? 'Restock refunded bill'
+                                : sale.paymentMethod === 'Razorpay UPI QR'
+                                  ? 'Refund in Razorpay'
+                                  : 'Reverse'}
+                            </span>
                           </button>
                         )}
                       </td>
@@ -950,108 +1060,160 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
       {isPaymentModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
           <div
-            className="bg-white w-full max-w-md rounded-3xl border border-brand-border shadow-2xl overflow-hidden p-6 space-y-5"
+            className="bg-white w-full max-w-md rounded-3xl border border-brand-border shadow-2xl max-h-[92vh] overflow-y-auto p-6 space-y-5"
             role="dialog"
             aria-modal="true"
             aria-labelledby="pos-pay-title"
           >
             {!isPaymentSuccess ? (
-              <>
-                <div className="flex items-center justify-between border-b border-brand-border pb-3">
-                  <div>
-                    <h4 id="pos-pay-title" className="font-black text-brand-dark text-base">
-                      Record counter payment
+              qrKey ? (
+                <>
+                  <div className="flex items-center justify-between">
+                    <h4 id="pos-pay-title" className="font-black">
+                      Razorpay QR payment
                     </h4>
-                    <p className="text-[11px] text-brand-muted">
-                      Collect the money first, then record how it was paid.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setIsPaymentModalOpen(false)}
-                    disabled={isRecording}
-                    aria-label="Close"
-                    className="p-1 rounded-lg text-brand-muted hover:text-brand-dark hover:bg-brand-bg"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <div className="text-center bg-gradient-to-br from-emerald-50 via-brand-yellowPale to-emerald-50 p-4 rounded-2xl border border-brand-green/30">
-                  <span className="text-xs font-bold text-brand-muted uppercase">
-                    Amount to Collect
-                  </span>
-                  <div className="text-3xl font-black text-brand-dark tracking-tight mt-0.5">
-                    ₹{(quote?.total_paise ?? 0) / 100}
-                  </div>
-                  <div className="text-[11px] text-brand-green font-bold mt-1">
-                    {cartItemsCount} items · server-confirmed review; price changes require a new
-                    review
-                  </div>
-                </div>
-
-                <fieldset disabled={isRecording || !!pending} className="space-y-2">
-                  <legend className="text-[10px] font-bold text-brand-muted uppercase mb-1">
-                    Payment received by
-                  </legend>
-                  {(['cash', 'offline_upi', 'offline_card'] as PosMethod[]).map((m) => (
-                    <label
-                      key={m}
-                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-xs font-bold ${
-                        payMethod === m
-                          ? 'border-brand-green bg-brand-greenLight/50'
-                          : 'border-brand-border'
-                      }`}
+                    <button
+                      aria-label="Minimize payment"
+                      onClick={() => setIsPaymentModalOpen(false)}
+                      className="p-2 rounded-lg border text-xs"
                     >
-                      <span>
-                        {m === 'cash'
-                          ? 'Cash'
-                          : m === 'offline_upi'
-                            ? "UPI to the store's own QR / VPA"
-                            : 'Card on the store terminal'}
-                      </span>
+                      Minimize
+                    </button>
+                  </div>
+                  <PosQrPanel
+                    billKey={qrKey}
+                    start={qrStart}
+                    onPaid={finishSale}
+                    onCancelled={closeQrBill}
+                  />
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between border-b border-brand-border pb-3">
+                    <div>
+                      <h4 id="pos-pay-title" className="font-black text-brand-dark text-base">
+                        Receive counter payment
+                      </h4>
+                      <p className="text-[11px] text-brand-muted">
+                        Use Razorpay QR for automatic confirmation, or record cash / card already
+                        received.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setIsPaymentModalOpen(false)}
+                      disabled={isRecording}
+                      aria-label="Close"
+                      className="p-1 rounded-lg text-brand-muted hover:text-brand-dark hover:bg-brand-bg"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="text-center bg-gradient-to-br from-emerald-50 via-brand-yellowPale to-emerald-50 p-4 rounded-2xl border border-brand-green/30">
+                    <span className="text-xs font-bold text-brand-muted uppercase">
+                      Amount to Collect
+                    </span>
+                    <div className="text-3xl font-black text-brand-dark tracking-tight mt-0.5">
+                      ₹{(quote?.total_paise ?? 0) / 100}
+                    </div>
+                    <div className="text-[11px] text-brand-green font-bold mt-1">
+                      {cartItemsCount} items · server-confirmed review; price changes require a new
+                      review
+                    </div>
+                  </div>
+
+                  <fieldset disabled={isRecording || !!pending} className="space-y-2">
+                    <legend className="text-[10px] font-bold text-brand-muted uppercase mb-1">
+                      Payment received by
+                    </legend>
+                    {(
+                      [
+                        'razorpay_qr',
+                        'cash',
+                        'offline_card',
+                        ...(pending?.method === 'offline_upi' ? ['offline_upi'] : []),
+                      ] as (PosMethod | 'razorpay_qr')[]
+                    ).map((m) => (
+                      <label
+                        key={m}
+                        className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-xs font-bold ${
+                          payMethod === m
+                            ? 'border-brand-green bg-brand-greenLight/50'
+                            : 'border-brand-border'
+                        }`}
+                      >
+                        <span>
+                          {m === 'razorpay_qr'
+                            ? 'UPI - Razorpay QR (automatic confirmation)'
+                            : m === 'cash'
+                              ? 'Cash'
+                              : m === 'offline_upi'
+                                ? "UPI to the store's own QR / VPA"
+                                : 'Card on the store terminal'}
+                        </span>
+                        <input
+                          type="radio"
+                          name="pos-method"
+                          checked={payMethod === m}
+                          disabled={m === 'razorpay_qr' && !quote?.qr_available}
+                          onChange={() => setPayMethod(m)}
+                          className="accent-brand-green"
+                        />
+                      </label>
+                    ))}
+                  </fieldset>
+                  {!quote?.qr_available && (
+                    <p className="text-xs text-brand-muted">
+                      Razorpay QR setup must be enabled on the server before QR payments can be
+                      used.
+                    </p>
+                  )}
+
+                  {payMethod !== 'cash' && payMethod !== 'razorpay_qr' && (
+                    <label className="block text-[10px] font-bold text-brand-muted uppercase">
+                      {payMethod === 'offline_upi'
+                        ? 'UPI transaction ID (UTR)'
+                        : 'Card terminal approval / reference no.'}{' '}
+                      *
                       <input
-                        type="radio"
-                        name="pos-method"
-                        checked={payMethod === m}
-                        onChange={() => setPayMethod(m)}
-                        className="accent-brand-green"
+                        type="text"
+                        value={payReference}
+                        disabled={isRecording}
+                        onChange={(e) => setPayReference(e.target.value)}
+                        maxLength={100}
+                        className="mt-1 w-full px-3 py-2 border border-brand-border rounded-xl text-xs font-mono text-brand-dark normal-case"
                       />
                     </label>
-                  ))}
-                </fieldset>
+                  )}
 
-                {payMethod !== 'cash' && (
-                  <label className="block text-[10px] font-bold text-brand-muted uppercase">
-                    {payMethod === 'offline_upi'
-                      ? 'UPI transaction ID (UTR)'
-                      : 'Card terminal approval / reference no.'}{' '}
-                    *
-                    <input
-                      type="text"
-                      value={payReference}
-                      disabled={isRecording}
-                      onChange={(e) => setPayReference(e.target.value)}
-                      maxLength={100}
-                      className="mt-1 w-full px-3 py-2 border border-brand-border rounded-xl text-xs font-mono text-brand-dark normal-case"
-                    />
-                  </label>
-                )}
+                  {payMethod === 'cash' && quote?.cash_tender_available && <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-2">
+                    <label className="block text-xs font-bold">Cash received (₹)<input type="text" inputMode="decimal" value={cashReceived} disabled={isRecording || !!pending} onChange={e => setCashReceived(e.target.value)} className="block w-full mt-1 p-3 border rounded-xl text-lg" /></label>
+                    <p className="text-sm font-black">Change due: ₹{cashPaise(cashReceived) != null && cashPaise(cashReceived)! >= quote.total_paise ? ((cashPaise(cashReceived)! - quote.total_paise) / 100).toFixed(2) : '—'}</p>
+                  </div>}
 
-                <div className="pt-1">
-                  <button
-                    onClick={handleRecordSale}
-                    disabled={isRecording || !quote || !online}
-                    className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-2xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-brand-yellow" />
-                    <span>{isRecording ? 'Recording…' : 'Payment received — record sale'}</span>
-                  </button>
-                  <p className="text-[10px] text-center text-brand-muted mt-2">
-                    Stock is deducted and the sale is attributed to you. Mistakes can be reversed
-                    from Sales History.
-                  </p>
-                </div>
-              </>
+                  <div className="pt-1">
+                    <button
+                      onClick={handleRecordSale}
+                      disabled={isRecording || !quote || !online}
+                      className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-2xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-brand-yellow" />
+                      <span>
+                        {isRecording
+                          ? 'Recording…'
+                          : payMethod === 'razorpay_qr'
+                            ? 'Generate payment QR'
+                            : 'Payment received — record sale'}
+                      </span>
+                    </button>
+                    <p className="text-[10px] text-center text-brand-muted mt-2">
+                      {payMethod === 'razorpay_qr'
+                        ? 'The QR uses the bill amount. Receipt becomes available after Razorpay confirms payment.'
+                        : 'Stock is deducted only after recording payment. Cash/card mistakes can be reversed from Sales History.'}
+                    </p>
+                  </div>
+                </>
+              )
             ) : (
               /* Success State */
               <div className="text-center py-4 space-y-4">
@@ -1135,12 +1297,17 @@ const PrintableReceiptModal: React.FC<{
   storeSettings: StoreSettings;
   onClose: () => void;
 }> = ({ sale, storeSettings, onClose }) => {
+  const [width, setWidth] = useState<'58' | '80'>('80');
+  const [printMessage, setPrintMessage] = useState('');
+  const [business, setBusiness] = useState<BusinessSettings | null>(null);
+  useEffect(() => { let active = true; fetchBusinessSettings().then(s => { if (active) setBusiness(s); }).catch(() => {}); return () => { active = false; }; }, []);
   const handlePrint = () => {
-    window.print();
+    try { window.print(); setPrintMessage('If nothing printed or you cancelled, check the printer and paper size, then print again. Reprinting does not create another sale.'); }
+    catch { setPrintMessage('Could not open printing. Check your browser and printer, then retry. The sale is already saved.'); }
   };
 
   return createPortal(
-    <div className="gks-pos-receipt-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+    <div data-paper-width={width} className="gks-pos-receipt-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
       <div className="bg-white w-full max-w-sm rounded-3xl border border-brand-border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Top Bar (Hidden in Print) */}
         <div className="p-3 bg-brand-bg border-b border-brand-border flex items-center justify-between print:hidden">
@@ -1157,6 +1324,11 @@ const PrintableReceiptModal: React.FC<{
         </div>
 
         {/* Printable Receipt Paper Container */}
+        <div className="print:hidden p-3 text-xs space-y-2 border-b">
+          <label>Thermal paper <select aria-label="Thermal paper width" value={width} onChange={e => setWidth(e.target.value as '58' | '80')} className="border rounded-lg p-1"><option value="58">58 mm</option><option value="80">80 mm</option></select></label>
+          <p>Select the same paper size in the printer dialog. Browser printing requires your confirmation.</p>
+          {printMessage && <p role="status">{printMessage}</p>}
+        </div>
         <div
           id="pos-receipt-print-area"
           className="p-6 bg-white overflow-y-auto space-y-4 text-xs font-mono text-gray-800"
@@ -1166,6 +1338,7 @@ const PrintableReceiptModal: React.FC<{
             <h3 className="text-base font-black tracking-tight text-gray-900 uppercase">
               {storeSettings.storeName || 'GAON KI SUGANDH'}
             </h3>
+            {business?.identity_confirmed && business.legal_name && <p className="text-[9px]">{business.legal_name}</p>}
             {storeSettings.storeAddress && (
               <p className="text-[9px] text-gray-500 font-sans">{storeSettings.storeAddress}</p>
             )}
@@ -1185,8 +1358,9 @@ const PrintableReceiptModal: React.FC<{
             <div className="flex justify-between">
               <span>DATE & TIME:</span>
               <span>
-                {new Date(sale.createdAt).toLocaleDateString('en-IN')}{' '}
+                {new Date(sale.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}{' '}
                 {new Date(sale.createdAt).toLocaleTimeString([], {
+                  timeZone: 'Asia/Kolkata',
                   hour: '2-digit',
                   minute: '2-digit',
                 })}
@@ -1206,6 +1380,7 @@ const PrintableReceiptModal: React.FC<{
               <span>COUNTER / SOURCE:</span>
               <span>{sale.orderSource}</span>
             </div>
+            {sale.cashierId && <div className="flex justify-between gap-2"><span>CASHIER ID:</span><span className="break-all text-right">{sale.cashierId}</span></div>}
           </div>
 
           {/* Itemized Table */}
@@ -1237,7 +1412,8 @@ const PrintableReceiptModal: React.FC<{
               <span>SUBTOTAL:</span>
               <span className="font-bold">₹{sale.subtotal}</span>
             </div>
-            <div className="text-[10px] text-gray-500">Prices inclusive of applicable taxes.</div>
+            {!!sale.discount && <div className="flex justify-between"><span>DISCOUNT:</span><span>−₹{sale.discount}</span></div>}
+            {!!sale.taxAmount && <div className="flex justify-between"><span>TAX RECORDED:</span><span>₹{sale.taxAmount}</span></div>}
             <div className="flex justify-between text-sm font-black text-gray-900 pt-1 border-t border-gray-300">
               <span>NET PAYABLE:</span>
               <span>₹{sale.totalAmount}</span>
@@ -1247,6 +1423,7 @@ const PrintableReceiptModal: React.FC<{
           {/* Payment Mode Note */}
           <div className="text-[10px] text-gray-600 space-y-0.5 text-center">
             <div>MODE: {sale.paymentMethod}</div>
+            {sale.cashReceived != null && <><div>CASH RECEIVED: ₹{sale.cashReceived.toFixed(2)}</div><div>CHANGE: ₹{(sale.changeDue ?? 0).toFixed(2)}</div></>}
             {sale.referenceId && <div>REF: {sale.referenceId}</div>}
             <div
               className={`font-bold uppercase mt-1 ${sale.paymentStatus === 'Paid' ? 'text-emerald-800' : 'text-red-700'}`}
@@ -1258,6 +1435,7 @@ const PrintableReceiptModal: React.FC<{
           {/* Footer Note */}
           <div className="text-center text-[9px] text-gray-500 pt-2 border-t border-dashed border-gray-400 font-sans leading-tight">
             <p>Thank you for shopping with us!</p>
+            {business?.receipt_note && <p className="mt-1 whitespace-pre-wrap">{business.receipt_note}</p>}
             <p className="mt-1 font-mono text-[8px]">--- Gaon Ki Sugandh POS ---</p>
           </div>
         </div>

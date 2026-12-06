@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { BusinessReportsPanel } from './BusinessReportsPanel';
 import { BarChart3, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { fetchReconciliation, fetchSalesReport, type ReconRow, type SalesRow } from '../../services/orders';
@@ -55,6 +56,7 @@ export const ReportsTab: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      <BusinessReportsPanel />
       <div className="bg-white p-4 rounded-2xl border border-brand-border flex flex-wrap items-end gap-3">
         <div className="flex items-center gap-2 mr-auto">
           <BarChart3 className="w-5 h-5 text-brand-green" />

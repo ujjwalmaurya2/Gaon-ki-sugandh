@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { StoreSettings } from '../../types';
+import { BusinessSettingsPanel } from './BusinessSettingsPanel';
 import { Save, Store, Truck, Bell, Sparkles, MapPin, Phone, Mail } from 'lucide-react';
 
 export const SettingsTab: React.FC = () => {
@@ -252,6 +253,7 @@ export const SettingsTab: React.FC = () => {
           </div>
         </div>
       </form>
+      <BusinessSettingsPanel />
     </div>
   );
 };

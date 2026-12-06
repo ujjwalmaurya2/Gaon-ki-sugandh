@@ -8,7 +8,7 @@ import react from '@vitejs/plugin-react';
 const {BitArray,Code128Reader}=createRequire(import.meta.url)('@zxing/library');
 
 test('actual label SVG rectangles independently decode with quiet margins intact',async()=>{
-  const server=await createServer({configFile:false,plugins:[react()],server:{middlewareMode:true},appType:'custom'});
+  const server=await createServer({configFile:false,plugins:[react()],ssr:{external:['jsbarcode']},server:{middlewareMode:true},appType:'custom'});
   try{
     const {BarcodeGraphic}=await server.ssrLoadModule('/src/components/admin/BarcodeGraphic.tsx');
     for(const value of ['GKS000001000001','0001234567890','PACK-aZ/01']){

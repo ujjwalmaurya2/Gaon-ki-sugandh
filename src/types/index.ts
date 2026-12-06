@@ -145,6 +145,12 @@ export interface Coupon {
 }
 
 export interface InventoryMovementLog {
+  actorId?: string;
+  movementType?: string;
+  physicalChange?: number;
+  previousStock?: number;
+  reservedAfter?: number;
+  reservedChange?: number;
   id: string;
   timestamp: string;
   productId: string;
@@ -207,6 +213,10 @@ export interface OfflineSaleItem {
 }
 
 export interface OfflineSale {
+  cashierId?: string;
+  cashReceived?: number;
+  changeDue?: number;
+  taxAmount?: number;
   id: string;
   dbId?: string;
   createdAt: string;

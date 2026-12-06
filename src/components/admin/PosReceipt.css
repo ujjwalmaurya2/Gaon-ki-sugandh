@@ -1,7 +1,7 @@
 @media print {
   @page gks-pos {
     size: auto;
-    margin: 6mm;
+    margin: 2mm;
   }
   body:has(.gks-pos-receipt-modal) > *:not(.gks-pos-receipt-modal) {
     display: none !important;
@@ -27,6 +27,8 @@
     overflow: visible !important;
     padding: 0 !important;
   }
+  .gks-pos-receipt-modal[data-paper-width="58"] > div { width: 54mm !important; }
+  .gks-pos-receipt-modal[data-paper-width="80"] > div { width: 76mm !important; }
   #pos-receipt-print-area * {
     color: black !important;
   }
