@@ -3,7 +3,7 @@ import { priceComparison } from '../../utils/productPricing';
 
 /** Restore the approved localhost price presentation without changing checkout data. */
 export function ProductPrice({ product, variant }: { product: Pick<Product, 'slug' | 'name'>; variant: ProductVariant }) {
-  const { selling, reference, percent } = priceComparison(product, variant, import.meta.env.DEV);
+  const { selling, reference, percent } = priceComparison(product, variant, true);
   const rupees = (value: number) => '₹' + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
   return (
     <div className="min-w-0" data-product-price>
