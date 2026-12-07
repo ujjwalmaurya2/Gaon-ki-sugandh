@@ -189,7 +189,7 @@ export function externalMapDirectionsUrl(
   originLng?: number | null,
 ): string {
   if (originLat != null && originLng != null) {
-    return `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${originLat}%2C${originLng}%3B${destLat}%2C${destLng}`;
+    return `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${destLat},${destLng}&travelmode=driving`;
   }
-  return `https://www.openstreetmap.org/?mlat=${destLat}&mlon=${destLng}#map=16/${destLat}/${destLng}`;
+  return `https://www.google.com/maps/search/?api=1&query=${destLat},${destLng}`;
 }

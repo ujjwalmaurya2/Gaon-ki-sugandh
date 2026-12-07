@@ -364,7 +364,7 @@ export const DeliveryTab: React.FC = () => {
                   className="w-full py-2.5 px-3 rounded-xl bg-[#234B32] hover:bg-[#1A3926] text-white font-black flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Navigation className="w-3.5 h-3.5" />
-                  <span>Open Directions in OpenStreetMap</span>
+                  <span>Open Directions in Google Maps</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               ) : (
