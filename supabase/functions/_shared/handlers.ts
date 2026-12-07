@@ -25,9 +25,8 @@ const MAX_BODY = 32 * 1024;
 export function corsHeaders(req: Request, env: Deps['env']): Record<string, string> {
   const allowed = (env('APP_ORIGINS') ?? 'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173').split(',').map((s) => s.trim()).filter(Boolean);
   const origin = req.headers.get('Origin') ?? '';
-  const isLocalDev = /^https?:\/\/(localhost|127\.0\.0\.1):(5173|5174)$/.test(origin);
   return {
-    'Access-Control-Allow-Origin': allowed.includes(origin) || isLocalDev ? origin : allowed[0],
+    'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0],
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
@@ -49,9 +48,24 @@ export function dbErrorResponse(err: DbError, cors: Record<string, string>) {
 }
 
 export async function readJson(req: Request): Promise<any> {
-  const text = await req.text();
-  if (text.length > MAX_BODY) throw new Error('body too large');
+  const text = await readBoundedBody(req, MAX_BODY);
   return JSON.parse(text);
+}
+
+export async function readBoundedBody(req: Request, limit: number): Promise<string> {
+  if (Number(req.headers.get('Content-Length')) > limit) throw new Error('body too large');
+  if (!req.body) return '';
+  const reader = req.body.getReader(), decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0, text = '';
+  try {
+    while (true) {
+      const part = await reader.read(); if (part.done) break;
+      size += part.value.byteLength;
+      if (size > limit) { await reader.cancel(); throw new Error('body too large'); }
+      text += decoder.decode(part.value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally { reader.releaseLock(); }
 }
 
 export async function authUser(req: Request, deps: Deps): Promise<string | null> {
@@ -68,6 +82,8 @@ export function razorpayConfig(env: Deps['env']) {
   if (!mode) return { error: 'RAZORPAY_KEY_ID must start with rzp_test_ or rzp_live_.' };
   if (mode === 'live' && env('RAZORPAY_LIVE_MODE_APPROVED') !== 'true')
     return { error: 'Live Razorpay keys are installed but live payments have not been approved (RAZORPAY_LIVE_MODE_APPROVED).' };
+  if (mode === 'test' && env('RAZORPAY_LIVE_MODE_APPROVED') === 'true')
+    return { error: 'This store is approved for Live payments but Test keys are installed. Restore the Live key pair.' };
   return { keyId, keySecret, mode };
 }
 
@@ -239,6 +255,8 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
       : body?.payment_method === 'cod'
         ? 'cod'
         : 'razorpay';
+  if (paymentMethod === 'owner_demo' && deps.env('RAZORPAY_LIVE_MODE_APPROVED') === 'true')
+    return json(403, { error: 'Demo checkout is unavailable on a Live-approved store. Use a separate test environment.', code: 'DEMO_DISABLED' }, cors);
   let cfg: { keyId: string; keySecret: string; mode: 'test' | 'live' } | null = null;
   if (paymentMethod === 'razorpay') {
     const rzpCfg = razorpayConfig(deps.env);
@@ -262,9 +280,10 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
     }
   } else {
     // Also guard distance-pricing mode when browser tries to omit coordinates completely
-    const { data: ctx } = await deps.rpc('get_delivery_route_context', {
+    const { data: ctx, error: routeContextError } = await deps.rpc('get_delivery_route_context', {
       p_lat: null, p_lng: null, p_provider: (deps.env('ROUTING_PROVIDER_NAME') ?? 'osrm').trim() || 'osrm',
     });
+    if (routeContextError) return dbErrorResponse(routeContextError, cors);
     if (ctx?.distance_pricing_enabled) {
       return json(
         400,
@@ -347,7 +366,7 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
 // POST /verify-payment — browser hands back the Checkout result; we verify it
 // ---------------------------------------------------------------------------
 const rzpStatus: Record<RazorpayPayment['status'], string | null> = {
-  created: null, authorized: 'authorized', captured: 'captured', refunded: 'captured', failed: 'failed',
+  created: null, authorized: 'authorized', captured: 'captured', refunded: null, failed: 'failed',
 };
 
 async function recordPayment(deps: Deps, p: RazorpayPayment) {
@@ -391,7 +410,8 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
     console.error('razorpay payment fetch failed', (e as Error).message);
     return json(502, { error: 'Could not confirm the payment yet; it will update automatically.', code: 'PAYMENT_PROVIDER_ERROR' }, cors);
   }
-  if (payment.order_id !== oid) return json(400, { error: 'Payment does not belong to this order', code: 'ORDER_MISMATCH' }, cors);
+  if (payment.order_id !== oid || payment.id !== pid) return json(400, { error: 'Payment does not belong to this order', code: 'ORDER_MISMATCH' }, cors);
+  if (payment.status === 'refunded') return json(409, { error: 'This payment has been refunded. Contact the store for reconciliation.', code: 'PAYMENT_REFUNDED' }, cors);
 
   const { data, error } = await recordPayment(deps, payment);
   if (error) return dbErrorResponse(error, cors);
@@ -406,8 +426,8 @@ export async function handleWebhook(req: Request, deps: Deps): Promise<Response>
   const secret = deps.env('RAZORPAY_WEBHOOK_SECRET');
   if (!secret) return json(503, { error: 'webhook secret not configured' });
 
-  const raw = await req.text();   // must stay byte-exact for the signature
-  if (raw.length > 512 * 1024) return json(413, { error: 'payload too large' });
+  let raw: string;
+  try { raw = await readBoundedBody(req, 512 * 1024); } catch { return json(413, { error: 'payload too large or invalid encoding' }); }
   if (!(await verifyWebhookSignature(raw, req.headers.get('X-Razorpay-Signature'), secret))) {
     return json(401, { error: 'invalid signature' });
   }
@@ -432,7 +452,15 @@ export async function handleWebhook(req: Request, deps: Deps): Promise<Response>
       const { processQrWebhook } = await import('./posQr.ts');
       await processQrWebhook(evt,deps);
     } else if (['payment.authorized', 'payment.captured', 'payment.failed', 'order.paid'].includes(eventType) && payment) {
-      result = await recordPayment(deps, eventType === 'order.paid' ? { ...payment, status: 'captured' } : payment);
+      if (eventType === 'payment.captured' || eventType === 'order.paid') {
+        const cfg = razorpayConfig(deps.env);
+        if ('error' in cfg) throw new Error(cfg.error);
+        const current = await deps.razorpay(cfg.keyId, cfg.keySecret).fetchPayment(payment.id);
+        if (current.id !== payment.id || current.order_id !== payment.order_id) throw new Error('Provider payment identity mismatch');
+        // A delayed capture webhook must not fulfill a payment already refunded.
+        if (current.status === 'refunded') throw new Error('Refunded payment requires reconciliation before fulfillment');
+        result = await recordPayment(deps, current);
+      } else result = await recordPayment(deps, payment);
     } else if (eventType.startsWith('refund.') && refund) {
       const st = eventType === 'refund.processed' ? 'processed' : eventType === 'refund.failed' ? 'failed' : 'pending';
       result = await deps.rpc('record_razorpay_refund', {

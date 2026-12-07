@@ -318,9 +318,16 @@ select tests.expect_error($$ update public.audit_events set action = 'x' $$, '42
 select tests.expect_error($$ update public.orders set contact_name = 'changed' $$, '42501');
 select tests.expect_error($$ update public.orders set subtotal_paise = 1, total_paise = 1 $$, '42501');
 select tests.expect_error($$ delete from public.orders $$, '42501');
-do $t$ begin
+do $t$ declare v_payment public.order_payment_status; v_reservation public.reservation_status; begin
+  select payment_status,reservation_status into v_payment,v_reservation from public.orders where id='dddddddd-0000-0000-0000-00000000000a';
+  if exists(select 1 from pg_trigger where tgname='orders_verify_fulfillment') then
+    perform tests.expect_error($$ update public.orders set status='preparing' where id='dddddddd-0000-0000-0000-00000000000a' $$,'42501');
+  end if;
+  -- A trusted service may fulfill only after its verified payment/stock transition.
+  update public.orders set payment_status='paid',reservation_status='committed' where id='dddddddd-0000-0000-0000-00000000000a';
   assert tests.rows($$ update public.orders set status = 'preparing' where id = 'dddddddd-0000-0000-0000-00000000000a' $$) = 1,
     'status remains mutable for trusted functions';
+  update public.orders set payment_status=v_payment,reservation_status=v_reservation where id='dddddddd-0000-0000-0000-00000000000a';
 end $t$;
 select tests.expect_error($$ insert into public.orders (idempotency_key, channel, created_by, status, mrp_total_paise, subtotal_paise, total_paise, contact_name)
                              values ('bad-total-0001', 'pos', 'aaaaaaaa-0000-0000-0000-000000000003', 'confirmed', 1000, 1000, 999, 'x') $$, '23514');

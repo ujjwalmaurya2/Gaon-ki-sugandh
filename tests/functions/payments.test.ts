@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { handleCheckout, handleVerify, handleWebhook, type Deps } from '../../supabase/functions/_shared/handlers.ts';
+import { handleCheckout, handleVerify, handleWebhook, readBoundedBody, corsHeaders, type Deps } from '../../supabase/functions/_shared/handlers.ts';
 import { hmacSha256Hex, safeEqual, verifyCheckoutSignature, keyMode } from '../../supabase/functions/_shared/razorpay.ts';
 
 const KEY_SECRET = 'test_key_secret_for_unit_tests';
@@ -212,4 +212,39 @@ test('webhook returns 500 (so Razorpay retries) when processing fails, and recor
 test('webhook acknowledges events for unknown orders instead of retrying forever', async () => {
   const { deps } = makeDeps({ rpc: async () => ({ data: null, error: { code: 'P0002', message: 'unknown Razorpay order' } }) });
   assert.equal((await handleWebhook(webhook(capturedEvt), deps)).status, 200);
+});
+
+test('security: Live-approved deployment refuses Test keys and owner demo before creating orders', async () => {
+  const { deps, calls } = makeDeps({}, { RAZORPAY_LIVE_MODE_APPROVED: 'true' });
+  assert.equal((await handleCheckout(post(checkoutBody, auth), deps)).status, 503);
+  assert.equal((await handleCheckout(post({ ...checkoutBody, payment_method: 'owner_demo' }, auth), deps)).status, 403);
+  assert.equal(calls.length, 0);
+});
+test('security: a refunded provider payment never becomes a capture, including delayed signed webhooks', async () => {
+  const { deps, calls } = makeDeps({ razorpay: () => ({
+    createOrder: async () => { throw Error('unused'); },
+    fetchPayment: async id => ({ id, order_id: 'order_RZP1', amount: 27000, currency: 'INR', status: 'refunded' }),
+  }) });
+  const response = await handleVerify(post(verifyBody(nodeHmac(KEY_SECRET, 'order_RZP1|pay_1')), auth), deps);
+  assert.equal(response.status, 409);
+  assert.equal((await handleWebhook(webhook(capturedEvt), deps)).status, 500);
+  assert.ok(!calls.some(c => c.fn === 'record_razorpay_payment'));
+});
+test('security: provider response identity must match the signed payment ID', async () => {
+  const { deps, calls } = makeDeps({ razorpay: () => ({createOrder: async () => {throw Error('unused');}, fetchPayment: async () => ({id:'pay_OTHER',order_id:'order_RZP1',status:'captured',amount:27000,currency:'INR'})}) });
+  assert.equal((await handleVerify(post(verifyBody(nodeHmac(KEY_SECRET, 'order_RZP1|pay_1')), auth), deps)).status, 400);
+  assert.ok(!calls.some(c => c.fn === 'record_razorpay_payment'));
+});
+test('security: explicit production CORS origins do not implicitly include localhost', () => {
+  const req = new Request('https://server.test', {headers:{Origin:'http://localhost:5173'}});
+  assert.equal(corsHeaders(req, () => 'https://store.test')['Access-Control-Allow-Origin'], 'https://store.test');
+});
+test('security: streamed request cap counts UTF-8 bytes rather than JavaScript characters', async () => {
+  await assert.rejects(readBoundedBody(post('₹'.repeat(20)), 50), /too large/);
+  assert.equal(await readBoundedBody(post('₹'.repeat(10)), 50), '₹'.repeat(10));
+});
+test('security: missing routing configuration fails closed before creating the payable order', async () => {
+  const { deps, calls } = makeDeps({rpc: async (fn) => ({data:null,error:{code:'XX000',message:'route settings unavailable'}})});
+  assert.equal((await handleCheckout(post(checkoutBody,auth), deps)).status,500);
+  assert.equal(calls.length,0);
 });
