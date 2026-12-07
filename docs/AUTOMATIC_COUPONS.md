@@ -1,0 +1,13 @@
+# Automatic best coupon at checkout
+
+Apply migration `20261208000025_best_eligible_coupon.sql` before deploying this frontend. No new environment variables or Edge Function deployments are required. If applied manually, record it with `npx supabase migration repair 20261208000025 --status applied --remote` only after SQL succeeds.
+
+On the final checkout review, the authenticated `best_eligible_coupon` RPC compares actual discounts in integer paise using the existing authoritative `private.price_items` engine. It considers public coupons, coupons assigned to this account, and an explicitly entered private code. It excludes other accounts' coupons even for staff. Private unassigned codes are not discovered automatically. Ties retain the entered code when eligible; otherwise code order makes selection deterministic. Eligibility includes dates, minimum spend, product/category targets, caps and total/customer redemption limits. This is a read-only selection: checkout still reserves/revalidates usage under existing locks.
+
+The selector uses the engine's item-only POS pricing mode to avoid calculating delivery during comparisons; it does not create a POS order. The chosen code then goes through the existing online delivery quote and checkout validation. Existing merchandising offer banners and product sale prices remain unchanged; coupons are not stacked. The UI shows coupon code and actual savings. Payment and idempotency use the quoted coupon, never the previous manual coupon. Failed quote/selection blocks payment and displays the error. Changing cart/address reruns selection. If eligibility changes between review and payment, existing server validation remains authoritative.
+
+A short green/gold confetti burst appears after a successful discounted quote. It renders above checkout, respects reduced motion, and fires once per selected code during the checkout session; a completed order resets it. No animation is needed for an undiscounted quote. The persistent savings card also communicates success without animation.
+
+Validation: database regression covers capped percentage versus flat savings, assigned and private coupons, expiry, minimum spend, product/category targets, redeemed limits, empty cart, no eligible coupons and anonymous denial. Actual mobile/browser and production payment acceptance remain to be checked after deployment.
+
+Results: all 99 regression tests passed; the production build passed; lint exited successfully with warnings. Disposable PostgreSQL 16 applied all migrations through 25 and passed security/commerce plus stock, barcode, QR and cash concurrency checks. Production migration and frontend deployment are pending.

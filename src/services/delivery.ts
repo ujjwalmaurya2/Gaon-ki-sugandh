@@ -183,6 +183,16 @@ export async function fetchServerDeliveryQuote(params: {
   }
 }
 
+export async function fetchBestCouponDeliveryQuote(params: Parameters<typeof fetchServerDeliveryQuote>[0]): Promise<ServerDeliveryQuote> {
+  const { data, error } = await requireSupabase().rpc('best_eligible_coupon', {
+    p_items: params.items,
+    p_coupon_code: params.couponCode || null,
+  });
+  if (error) fail(error);
+  // Delivery, final total and coupon eligibility are checked again by the server.
+  return fetchServerDeliveryQuote({ ...params, couponCode: data.coupon_code });
+}
+
 export async function fetchAdminDeliveryOrders(filters?: {
   status?: string | null;
   from?: string | null;

@@ -37,6 +37,7 @@ async function setup() {
       'cod_demo_orders',
       'owner_demo_payment',
       'coupon_management_and_user_assignment',
+      'best_eligible_coupon',
     ]) {
       const file = fs.readdirSync('supabase/migrations').find((f) => f.endsWith(`_${suffix}.sql`));
       assert.ok(file, `Expected migration ending with _${suffix}.sql`);
@@ -185,4 +186,55 @@ test('coupon edit, delete (even after order redemption), and per-user assignment
   } finally {
     await db.close();
   }
+});
+
+test('best coupon compares real savings, caps, targets, assignment and redemption limits', async () => {
+  const db = await setup();
+  const items = JSON.stringify([{ variant_id: variant, quantity: 1 }]);
+  const best = async (code = null) => (await db.query(
+    'select public.best_eligible_coupon($1::jsonb,$2) as q', [items, code],
+  )).rows[0].q;
+  try {
+    await db.exec(`insert into public.coupons(code,discount_type,amount_off_paise,is_public)
+      values ('FLAT50','fixed',5000,true), ('PRIVATE200','fixed',20000,false)`);
+    await db.exec(`insert into public.coupons(code,discount_type,percent_off,max_discount_paise,is_public)
+      values ('PERCENT50','percentage',50,4000,true)`);
+    await db.query(`insert into public.coupons(code,discount_type,amount_off_paise,is_public,assigned_user_id)
+      values ('VIP100','fixed',10000,false,$1)`, [custA]);
+    await db.exec(`insert into public.coupons(code,discount_type,amount_off_paise,min_order_paise,is_public)
+      values ('MINIMUM','fixed',30000,90000,true)`);
+    await db.exec(`insert into public.coupons(code,discount_type,amount_off_paise,ends_at,is_public)
+      values ('EXPIRED','fixed',35000,now()-interval '1 day',true)`);
+    await db.exec(`insert into public.coupons(code,discount_type,amount_off_paise,is_public)
+      values ('TARGETED','fixed',35000,true)`);
+    await db.exec(`insert into public.categories(id,name) values ('rice','Rice');
+      insert into public.coupon_targets(coupon_id,category_id)
+      select id,'rice' from public.coupons where code='TARGETED'`);
+    await db.exec(`update public.coupons set is_active=true`);
+    await login(db, custA);
+    assert.deepEqual(await best(), { coupon_code: 'VIP100', coupon_discount_paise: 10000 });
+    await login(db, custB);
+    assert.equal((await best()).coupon_code, 'FLAT50');
+    assert.equal((await best('VIP100')).coupon_code, 'FLAT50', 'cannot use another account coupon');
+    assert.equal((await best('PRIVATE200')).coupon_code, 'PRIVATE200', 'known private code remains supported');
+    await db.exec('reset role');
+    await db.exec(`update public.delivery_settings set cod_enabled=true;
+      update public.coupons set usage_limit_total=1 where code='FLAT50'`);
+    const contact = JSON.stringify({ name: 'Customer B', phone: '9876543210' });
+    const address = JSON.stringify({ line1: '10 Civil Lines', city: 'Prayagraj', state: 'UP',
+      pincode: '211001', label: 'Home', lat: 25.45, lng: 81.83 });
+    await db.query(`select public.create_cod_online_order($1,$2,$3,$4,'FLAT50',null,
+      'auto-coupon-redemption-01',$5)`, [custB, items, contact, address,
+      JSON.stringify({ distance_m: 2000, route_provider: 'osrm', location_source: 'gps' })]);
+    await login(db, custB);
+    assert.equal((await best()).coupon_code, 'PERCENT50', 'exhausted coupon excluded; cap respected');
+    assert.equal((await best()).coupon_discount_paise, 4000);
+    await db.exec('reset role');
+    await db.exec(`update public.coupons set is_active=false`);
+    await login(db, custB);
+    assert.deepEqual(await best(), { coupon_code: null, coupon_discount_paise: 0 });
+    await assert.rejects(db.query(`select public.best_eligible_coupon('[]')`), /Cart must contain/);
+    await login(db, null, 'anon');
+    await assert.rejects(best(), /permission denied/);
+  } finally { await db.close(); }
 });

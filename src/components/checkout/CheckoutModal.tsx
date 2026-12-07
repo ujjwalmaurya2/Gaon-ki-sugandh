@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { blankCustomer, useAccount } from '../../context/AccountContext';
 import { CustomerDetails } from '../../types';
@@ -14,7 +14,7 @@ import {
 import confetti from 'canvas-confetti';
 import { SignInPanel } from '../common/SignInModal';
 import { toRupees, newKey } from '../../services/store';
-import { fetchServerDeliveryQuote, type ServerDeliveryQuote } from '../../services/delivery';
+import { fetchBestCouponDeliveryQuote, type ServerDeliveryQuote } from '../../services/delivery';
 import { formatDistanceKm } from '../../utils/deliveryPricing';
 import { CheckoutDeliverySection } from './CheckoutDeliverySection';
 import { startCheckout, payWithRazorpay, verifyPayment } from '../../services/orders';
@@ -61,6 +61,7 @@ export const CheckoutModal: React.FC = () => {
   });
   const [pinConfirmed, setPinConfirmed] = useState(false);
   const [quote, setQuote] = useState<ServerDeliveryQuote | null>(null);
+  const celebratedCoupon = useRef<string | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
@@ -73,7 +74,7 @@ export const CheckoutModal: React.FC = () => {
 
   // One idempotency key per distinct order attempt: retries/double-clicks reuse the same server order,
   // any change to cart, coupon, address or payment method starts a new one.
-  const fingerprint = JSON.stringify([items, appliedCoupon?.code ?? null, customer, activePaymentMethod]);
+  const fingerprint = JSON.stringify([items, quote?.coupon_code ?? null, customer, activePaymentMethod]);
   const [attempt, setAttempt] = useState<{ fp: string; key: string } | null>(null);
   const idempotencyKey = attempt?.fp === fingerprint ? attempt.key : null;
 
@@ -86,9 +87,10 @@ export const CheckoutModal: React.FC = () => {
   useEffect(() => {
     if (!isCheckoutOpen || step !== 3 || items.length === 0) return;
     let cancelled = false;
+    setQuote(null);
     setIsQuoting(true);
     setQuoteError(null);
-    fetchServerDeliveryQuote({
+    fetchBestCouponDeliveryQuote({
       items,
       couponCode: appliedCoupon?.code,
       pincode: customer.pincode,
@@ -96,7 +98,17 @@ export const CheckoutModal: React.FC = () => {
       lng: customer.lng,
       distancePricingEnabled: deliverySettings.distancePricingEnabled,
     })
-      .then((q) => { if (!cancelled) setQuote(q); })
+      .then((q) => {
+        if (cancelled) return;
+        setQuote(q);
+        if (q.coupon_code && q.coupon_discount_paise > 0 && celebratedCoupon.current !== q.coupon_code) {
+          celebratedCoupon.current = q.coupon_code;
+          try {
+            confetti({ particleCount: 65, spread: 75, origin: { y: 0.65 }, zIndex: 200,
+              colors: ['#0C831F', '#F8CB46', '#FFD700'], disableForReducedMotion: true });
+          } catch { /* Checkout remains usable without canvas. */ }
+        }
+      })
       .catch((e) => { if (!cancelled) { setQuote(null); setQuoteError(e.message); } })
       .finally(() => { if (!cancelled) setIsQuoting(false); });
     return () => { cancelled = true; };
@@ -169,6 +181,7 @@ export const CheckoutModal: React.FC = () => {
   };
 
   const finishPaid = (orderNumber: string) => {
+    celebratedCoupon.current = null;
     try {
       confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ['#0C831F', '#F8CB46', '#086518', '#FFD700'] });
     } catch {
@@ -184,7 +197,7 @@ export const CheckoutModal: React.FC = () => {
 
   const handlePay = async () => {
     if (!navigator.onLine) { showToast('Reconnect to confirm current prices and complete your order. Your cart is saved.', 'warning'); return; }
-    if (!quote) return;
+    if (!quote || isQuoting || isPaying) return;
     const key = idempotencyKey ?? newKey();
     if (!idempotencyKey) setAttempt({ fp: fingerprint, key });
     setIsPaying(true);
@@ -198,7 +211,7 @@ export const CheckoutModal: React.FC = () => {
           city: customer.city, state: customer.state, pincode: customer.pincode, label: customer.addressType,
           lat: customer.lat, lng: customer.lng, location_source: customer.locationSource ?? 'manual',
         },
-        coupon_code: appliedCoupon?.code ?? null,
+        coupon_code: quote.coupon_code,
         idempotency_key: key,
         payment_method: activePaymentMethod,
       });
@@ -416,7 +429,7 @@ export const CheckoutModal: React.FC = () => {
 
               {isQuoting && (
                 <div className="p-3 text-xs text-brand-muted">
-                  <ProductLoadingAnimation variant="inline" label="Calculating your bill on our server…" />
+                  <ProductLoadingAnimation variant="inline" label="Finding your best coupon and calculating your bill…" />
                 </div>
               )}
               {quoteError && (
@@ -427,6 +440,12 @@ export const CheckoutModal: React.FC = () => {
               )}
               {quote && !isQuoting && (
                 <div className="bg-white p-3 rounded-xl border border-brand-border space-y-1.5 text-xs">
+                  {quote.coupon_code && quote.coupon_discount_paise > 0 && (
+                    <div role="status" className="mb-3 rounded-xl border border-brand-green/20 bg-emerald-50 p-3 text-brand-green">
+                      <span className="font-black block">🎉 Best coupon applied · {quote.coupon_code}</span>
+                      <span>You save {rupee(quote.coupon_discount_paise)} automatically</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-brand-muted">
                     <span>Item Total</span>
                     <span className="font-bold text-brand-dark">{rupee(quote.subtotal_paise)}</span>
