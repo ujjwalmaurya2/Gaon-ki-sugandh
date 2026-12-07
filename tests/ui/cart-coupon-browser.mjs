@@ -67,16 +67,22 @@ try {
   await page.evaluate(() => window.requests[0].resolve({ coupon_code: 'BEST100', coupon_discount_paise: 10000 }));
   await text('Best coupon applied · BEST100');
   await text('You save ₹100 automatically');
+  assert.equal(await page.$eval('input[placeholder="Enter Promo Code"]', el => el.value), 'BEST100');
+  await page.$eval('input[placeholder="Enter Promo Code"]', el => { el.focus(); el.select(); });
+  await page.keyboard.type('OTHER50');
+  assert.equal(await page.$eval('input[placeholder="Enter Promo Code"]', el => el.value), 'OTHER50', 'Autofilled code remains editable');
   await page.waitForSelector('canvas');
   assert.ok(await page.$eval('canvas', c => Number(c.style.zIndex) >= 200), 'Celebration renders above the cart');
 
   await page.evaluate(() => window.changeQuantity(2));
   await request(2);
+  assert.equal(await page.$eval('input[placeholder="Enter Promo Code"]', el => el.value), '', 'Old code clears when cart changes');
   assert.equal(await page.evaluate(() => document.body.innerText.includes('Best coupon applied · BEST100')), false);
   await page.evaluate(() => window.changeQuantity(3));
   await request(3);
   await page.evaluate(() => window.requests[2].resolve({ coupon_code: 'NEW150', coupon_discount_paise: 15000 }));
   await text('Best coupon applied · NEW150');
+  assert.equal(await page.$eval('input[placeholder="Enter Promo Code"]', el => el.value), 'NEW150');
   await page.evaluate(() => window.requests[1].resolve({ coupon_code: 'STALE', coupon_discount_paise: 99900 }));
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.equal(await page.evaluate(() => document.body.innerText.includes('STALE')), false);
@@ -85,6 +91,7 @@ try {
   await request(4);
   await page.evaluate(() => window.requests[3].resolve({ coupon_code: null, coupon_discount_paise: 0 }));
   await text('No coupon is eligible');
+  assert.equal(await page.$eval('input[placeholder="Enter Promo Code"]', el => el.value), '');
   assert.equal(await page.evaluate(() => document.body.innerText.includes('NEW150')), false);
   await page.evaluate(() => window.changeQuantity(4));
   await request(5);
@@ -96,6 +103,7 @@ try {
   await text('Best coupon applied · RECOVERED');
   await page.evaluate(() => window.changeUser(null));
   await text('Sign in to automatically apply');
+  assert.equal(await page.$eval('input[placeholder="Enter Promo Code"]', el => el.value), '', 'Logout clears the autofilled code');
   assert.equal(await page.evaluate(() => document.body.innerText.includes('RECOVERED')), false);
   assert.deepEqual(errors, []);
   console.log('PASS: mobile cart automatically shows server coupon/savings and visible celebration canvas; cart/account changes discard stale results; no eligible coupon, error/retry and logout work without console errors.');

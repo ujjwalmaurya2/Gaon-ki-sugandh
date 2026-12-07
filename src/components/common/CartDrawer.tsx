@@ -38,7 +38,7 @@ export const CartDrawer: React.FC = () => {
     proceedToCheckout
   } = useStore();
 
-  const [couponInput, setCouponInput] = useState('');
+  const [couponDraft, setCouponDraft] = useState<{ key: string; value: string } | null>(null);
   const [couponError, setCouponError] = useState('');
   const items = useMemo(() => cart.map(item => ({ variant_id: item.variantId, quantity: item.quantity })), [cart]);
   const requestKey = JSON.stringify([userId, items, appliedCoupon?.code ?? null]);
@@ -46,6 +46,7 @@ export const CartDrawer: React.FC = () => {
   const [retry, setRetry] = useState(0);
   const currentSelection = userId && selection?.key === requestKey ? selection : null;
   const bestCoupon = currentSelection?.value;
+  const couponInput = couponDraft?.key === requestKey ? couponDraft.value : bestCoupon?.coupon_code ?? '';
   const checkingCoupon = Boolean(userId && cart.length && !currentSelection);
 
   useEffect(() => {
@@ -96,7 +97,7 @@ export const CartDrawer: React.FC = () => {
     if (!res.success) {
       setCouponError(res.message);
     } else {
-      setCouponInput('');
+      setCouponDraft(null);
     }
   };
 
@@ -284,7 +285,7 @@ export const CartDrawer: React.FC = () => {
                           type="text"
                           value={couponInput}
                           onChange={(e) => {
-                            setCouponInput(e.target.value.toUpperCase());
+                            setCouponDraft({ key: requestKey, value: e.target.value.toUpperCase() });
                             setCouponError('');
                           }}
                           placeholder="Enter Promo Code"
