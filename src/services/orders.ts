@@ -127,6 +127,39 @@ export async function fetchOrders(catalogue: Product[]): Promise<{ online: Order
   };
 }
 
+export type CustomerOrderFilter = 'all' | 'active' | 'previous';
+const FINISHED_ORDER_STATUSES = '(delivered,cancelled,expired,payment_failed)';
+export const CUSTOMER_ORDER_PAGE_SIZE = 20;
+
+export async function fetchCustomerOrders(catalogue: Product[], customerId: string, page = 0, filter: CustomerOrderFilter = 'all') {
+  const query = (columns: string) => {
+    let q = requireSupabase().from('orders').select(columns)
+      .eq('customer_id', customerId).eq('channel', 'online');
+    if (filter === 'active') q = q.not('status', 'in', FINISHED_ORDER_STATUSES);
+    if (filter === 'previous') q = q.in('status', ['delivered', 'cancelled', 'expired', 'payment_failed']);
+    return q.order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(page * CUSTOMER_ORDER_PAGE_SIZE, (page + 1) * CUSTOMER_ORDER_PAGE_SIZE);
+  };
+  let { data, error } = await query(ORDER_SELECT);
+  if (error && ['42703', 'PGRST204', 'PGRST200', '42P01'].includes(error.code ?? '')) ({ data, error } = await query(ORDER_SELECT_LEGACY));
+  if (error) fail(error);
+  const rows = (data ?? []) as unknown as any[];
+  return { orders: rows.slice(0, CUSTOMER_ORDER_PAGE_SIZE).map(row => mapOrder(row, catalogue)), hasMore: rows.length > CUSTOMER_ORDER_PAGE_SIZE };
+}
+
+export async function fetchTrackedOrder(catalogue: Product[], orderNumber: string, customerId: string, staff = false): Promise<Order | null> {
+  const query = (columns: string) => {
+    let q = requireSupabase().from('orders').select(columns).eq('channel', 'online').eq('order_number', orderNumber);
+    // Staff tracking retains existing admin access; customer tracking always scopes ownership.
+    if (!staff) q = q.eq('customer_id', customerId);
+    return q.maybeSingle();
+  };
+  let { data, error } = await query(ORDER_SELECT);
+  if (error && ['42703', 'PGRST204', 'PGRST200', '42P01'].includes(error.code ?? '')) ({ data, error } = await query(ORDER_SELECT_LEGACY));
+  if (error) fail(error);
+  return data ? mapOrder(data, catalogue) : null;
+}
+
 export async function cancelOrder(dbId: string, reason: string) {
   const { error } = await requireSupabase().rpc('cancel_order', { p_order_id: dbId, p_reason: reason });
   if (error) fail(error);

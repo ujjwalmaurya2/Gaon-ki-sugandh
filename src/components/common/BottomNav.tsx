@@ -10,11 +10,8 @@ export const BottomNav: React.FC = () => {
     setActiveView, 
     setSelectedCategory,
     setSearchQuery,
-    orders,
-    setTrackingOrderId,
     userId,
     setIsSignInOpen,
-    showToast
   } = useStore();
 
   return (
@@ -55,21 +52,14 @@ export const BottomNav: React.FC = () => {
       {/* Orders */}
       <button
         onClick={() => {
-          if (orders.length > 0) {
-            setTrackingOrderId(orders[0].id);
-          } else if (!userId) {
-            setIsSignInOpen(true);
-          } else {
-            showToast('No orders yet', 'info');
-          }
+          setActiveView('orders');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-brand-muted hover:text-brand-green relative transition-colors"
+        aria-current={activeView === 'orders' ? 'page' : undefined}
+        className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl relative transition-colors ${activeView === 'orders' ? 'text-brand-green font-bold' : 'text-brand-muted hover:text-brand-green'}`}
       >
         <div className="relative">
           <Clock className="w-5 h-5" />
-          {orders.length > 0 && (
-            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-brand-green"></span>
-          )}
         </div>
         <span className="text-[10px]">Orders</span>
       </button>

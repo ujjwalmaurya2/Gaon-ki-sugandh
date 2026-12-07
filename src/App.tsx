@@ -14,6 +14,7 @@ import { StoreView } from './components/store/StoreView';
 import { ProductDetailModal } from './components/store/ProductDetailModal';
 import { CheckoutModal } from './components/checkout/CheckoutModal';
 import { OrderTrackingModal } from './components/tracking/OrderTrackingModal';
+import { OrdersPage } from './components/tracking/OrdersPage';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { isBackendConfigured } from './lib/supabase';
 import { StoreOpening } from './components/common/StoreOpening';
@@ -79,7 +80,7 @@ const MainApp: React.FC = () => {
             {isCatalogueRefreshing && products.length > 0 && (
               <div className="text-center py-2 text-xs text-brand-muted"><ProductLoadingAnimation variant="inline" label="Refreshing pantry availability…" /></div>
             )}
-            {catalogueStatus === 'error' && products.length === 0 ? (
+            {activeView === 'orders' ? <OrdersPage key={userId ?? 'guest'}/> : catalogueStatus === 'error' && products.length === 0 ? (
               <div
                 role="alert"
                 className="max-w-lg mx-auto my-12 p-6 sm:p-8 bg-white rounded-3xl border border-amber-300 shadow-xl text-center space-y-4"

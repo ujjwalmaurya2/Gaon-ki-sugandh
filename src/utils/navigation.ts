@@ -1,7 +1,7 @@
-import { CategoryId } from '../types';
+import type { CategoryId } from '../types';
 
 export interface NavigationParams {
-  view: 'store' | 'admin';
+  view: 'store' | 'admin' | 'orders';
   category: CategoryId | 'all';
   q: string;
   productId: string | null;
@@ -23,7 +23,7 @@ export interface NavigationHistoryState extends NavigationParams {
 export function parseNavFromQuery(search: string): NavigationParams {
   const sp = new URLSearchParams(search);
   return {
-    view: sp.get('view') === 'admin' ? 'admin' : 'store',
+    view: sp.get('view') === 'admin' ? 'admin' : sp.get('view') === 'orders' ? 'orders' : 'store',
     category: (sp.get('category') as CategoryId) || 'all',
     q: sp.get('q') || '',
     productId: sp.get('product') || null,
@@ -39,7 +39,7 @@ export function parseNavFromQuery(search: string): NavigationParams {
  */
 export function serializeNavToQuery(params: Partial<NavigationParams>): string {
   const sp = new URLSearchParams();
-  if (params.view === 'admin') sp.set('view', 'admin');
+  if (params.view === 'admin' || params.view === 'orders') sp.set('view', params.view);
   if (params.category && params.category !== 'all') sp.set('category', params.category);
   if (params.q && params.q.trim()) sp.set('q', params.q.trim());
   if (params.productId) sp.set('product', params.productId);

@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { OrderStatus } from '../../types';
+import { useOrderUpdates } from '../../hooks/useOrderUpdates';
+import { fetchTrackedOrder, cancelOrder as cancelSavedOrder } from '../../services/orders';
 import { 
   X, 
   CheckCircle2, 
@@ -21,29 +23,41 @@ export const OrderTrackingModal: React.FC = () => {
   const { 
     trackingOrderId, 
     setTrackingOrderId, 
-    orders, 
-    getOrderById,
+    products,
     settings,
     userId,
     setIsSignInOpen,
-    cancelOrder
+    isStaff,
+    showToast
   } = useStore();
 
   const [searchIdInput, setSearchIdInput] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const { data: currentOrder, loading, error, refresh } = useOrderUpdates(
+    trackingOrderId && userId ? JSON.stringify([userId, trackingOrderId, isStaff]) : null,
+    () => fetchTrackedOrder(products, trackingOrderId!, userId!, isStaff),
+  );
+  useEffect(() => {
+    if (!trackingOrderId) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !cancelling) setTrackingOrderId(null); };
+    window.addEventListener('keydown', escape);
+    return () => { document.body.style.overflow = overflow; window.removeEventListener('keydown', escape); };
+  }, [trackingOrderId, cancelling, setTrackingOrderId]);
 
   if (!trackingOrderId) return null;
-
-  const currentOrder = getOrderById(trackingOrderId);
 
   if (!currentOrder) {
     return (
       <div onClick={() => setTrackingOrderId(null)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
         <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-3 border border-brand-border">
-          <h3 className="text-base font-black text-brand-dark">{orders.length ? `Order #${trackingOrderId} not found` : 'No orders to show'}</h3>
+          <h3 className="text-base font-black text-brand-dark">{loading ? 'Loading order…' : error ? 'Could not load this order' : userId ? `Order #${trackingOrderId} not found` : 'Sign in to track your order'}</h3>
           <p className="text-xs text-brand-muted">
-            {userId ? 'Orders placed with this account appear here.' : 'Sign in with the email you used at checkout to see your orders.'}
+            {error || (userId ? 'Orders placed with this account appear here.' : 'Sign in with the email you used at checkout to see your orders.')}
           </p>
           <div className="flex gap-2 justify-center">
+            {userId && !loading && <button onClick={refresh} className="px-4 py-2 border rounded-xl text-xs font-bold">Retry</button>}
             {!userId && (
               <button onClick={() => { setTrackingOrderId(null); setIsSignInOpen(true); }} className="px-4 py-2 bg-brand-green text-white rounded-xl text-xs font-black">Sign in</button>
             )}
@@ -56,7 +70,7 @@ export const OrderTrackingModal: React.FC = () => {
 
   const steps: { key: OrderStatus; label: string; desc: string }[] = [
     { key: 'Awaiting Payment', label: 'Order Placed', desc: 'Waiting for payment confirmation' },
-    { key: 'Confirmed', label: 'Payment Received & Confirmed', desc: 'Verified with Razorpay' },
+    { key: 'Confirmed', label: 'Order confirmed', desc: currentOrder.paymentStatus === 'Paid' ? 'Payment received' : 'Order accepted by the store; payment is still due' },
     { key: 'Preparing', label: 'Packing & Quality Check', desc: 'Safe tamper-proof packing' },
     { key: 'Ready for Dispatch', label: 'Ready for Dispatch', desc: 'Handed to delivery partner' },
     { key: 'Out for Delivery', label: 'Out for Delivery', desc: 'Partner on the way to your door' },
@@ -65,7 +79,7 @@ export const OrderTrackingModal: React.FC = () => {
 
   const getStepIndex = (status: OrderStatus) => {
     if (status === 'Cancelled' || status === 'Expired' || status === 'Payment Failed') return -1;
-    return steps.findIndex((s) => s.key === status);
+    return steps.findIndex((s) => s.key === (status === 'Failed Delivery' ? 'Out for Delivery' : status));
   };
 
   const currentStepIndex = getStepIndex(currentOrder.status);
@@ -77,6 +91,7 @@ export const OrderTrackingModal: React.FC = () => {
     >
       <div 
         onClick={(e) => e.stopPropagation()}
+        role="dialog" aria-modal="true" aria-label={`Order ${currentOrder.id} tracking`}
         className="bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl border border-brand-border my-auto"
       >
         {/* Header */}
@@ -93,11 +108,12 @@ export const OrderTrackingModal: React.FC = () => {
                 </span>
               </div>
               <p className="text-[11px] text-white/80 font-medium">
-                Placed on {new Date(currentOrder.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                Placed on {new Date(currentOrder.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
               </p>
             </div>
           </div>
           <button
+            aria-label="Close order tracking"
             onClick={() => setTrackingOrderId(null)}
             className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
           >
@@ -107,12 +123,15 @@ export const OrderTrackingModal: React.FC = () => {
 
         {/* Modal Body */}
         <div className="p-5 sm:p-6 max-h-[75vh] overflow-y-auto space-y-5">
+          <div className="flex justify-between items-center gap-3 text-xs"><span className="text-brand-muted">{loading ? 'Refreshing status…' : 'Latest store status'}</span><button disabled={loading} onClick={refresh} className="text-brand-green font-bold underline">Refresh status</button></div>
+          {error && <p role="alert" className="text-xs text-red-700">Could not refresh status: {error}. Showing the last loaded update.</p>}
           {/* Lookup another order bar */}
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-brand-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                maxLength={64}
                 value={searchIdInput}
                 onChange={(e) => setSearchIdInput(e.target.value.toUpperCase())}
                 placeholder="Track another Order ID (e.g. GKS-91042)"
@@ -121,9 +140,9 @@ export const OrderTrackingModal: React.FC = () => {
             </div>
             <button
               onClick={() => {
-                const found = getOrderById(searchIdInput.trim());
-                if (found) {
-                  setTrackingOrderId(found.id);
+                const id = searchIdInput.trim();
+                if (id) {
+                  setTrackingOrderId(id);
                   setSearchIdInput('');
                 }
               }}
@@ -142,13 +161,22 @@ export const OrderTrackingModal: React.FC = () => {
                 {currentOrder.reservationExpiresAt && ` Unpaid items are held until ${new Date(currentOrder.reservationExpiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`}
               </p>
               <button
-                onClick={() => { if (confirm('Cancel this unpaid order?')) cancelOrder(currentOrder.id, 'Cancelled by customer before payment'); }}
+                disabled={cancelling}
+                onClick={async () => {
+                  if (!currentOrder.dbId || !confirm('Cancel this unpaid order?')) return;
+                  setCancelling(true);
+                  try { await cancelSavedOrder(currentOrder.dbId, 'Cancelled by customer before payment'); refresh(); showToast('Order cancelled', 'success'); }
+                  catch (error) { showToast(error instanceof Error ? error.message : 'Could not cancel order', 'error'); }
+                  finally { setCancelling(false); }
+                }}
                 className="px-3 py-1.5 bg-white border border-amber-300 rounded-lg font-bold text-[11px]"
               >
                 Cancel unpaid order
               </button>
             </div>
           )}
+
+          {currentOrder.status === 'Failed Delivery' && <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-900"><strong>Delivery attempt unsuccessful</strong><p className="mt-1">Contact the store to arrange the next delivery attempt.</p></div>}
 
           {currentOrder.status === 'Expired' && (
             <div className="p-4 bg-gray-50 rounded-2xl border border-gray-200 text-gray-800 text-xs">
@@ -259,6 +287,7 @@ export const OrderTrackingModal: React.FC = () => {
           </div>
 
           {/* Order Details & Items Card */}
+          {currentOrder.statusHistory?.length > 0 && <section className="border rounded-2xl p-4 space-y-2"><h4 className="text-xs font-black uppercase">Order updates</h4>{currentOrder.statusHistory.map((event, index) => <div key={`${event.timestamp}-${index}`} className="text-xs"><strong>{event.status}</strong><span className="text-brand-muted ml-2">{new Date(event.timestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>{event.note && <p className="text-brand-muted mt-1">{event.note}</p>}</div>)}</section>}
           <div className="bg-brand-bg p-4 rounded-2xl border border-brand-border space-y-3">
             <div className="flex justify-between items-center text-xs font-bold text-brand-dark border-b border-brand-border pb-2">
               <span>Order Summary</span>
@@ -298,7 +327,7 @@ export const OrderTrackingModal: React.FC = () => {
         {/* Footer */}
         <div className="p-4 bg-white border-t border-brand-border flex items-center justify-between">
           <p className="text-[11px] text-brand-muted">
-            Status synchronizes instantly with Admin controls.
+            Status refreshes every 20 seconds while visible.
           </p>
           <button
             onClick={() => setTrackingOrderId(null)}

@@ -5,7 +5,6 @@ import {
   ShoppingBag,
   ChevronDown,
   Clock,
-  PackageCheck,
   Phone,
   } from 'lucide-react';
 import { ProductSearchInput } from './ProductSearchInput';
@@ -28,8 +27,6 @@ export const Header: React.FC = () => {
     setIsLocationModalOpen,
     activeView,
     setActiveView,
-    orders,
-    setTrackingOrderId,
     userId,
     isStaff,
     setIsSignInOpen,
@@ -41,7 +38,7 @@ export const Header: React.FC = () => {
     trackingOrderId,
   } = useStore();
   const { headerRef, brandingRef, hidden } = useScrollHeader(
-    isCartOpen || isSignInOpen || isLocationModalOpen || !!selectedProductForDetail || isCheckoutOpen || !!trackingOrderId,
+    activeView !== 'store' || isCartOpen || isSignInOpen || isLocationModalOpen || !!selectedProductForDetail || isCheckoutOpen || !!trackingOrderId,
   );
 
   return (
@@ -129,12 +126,13 @@ export const Header: React.FC = () => {
         </div>
 
         {/* Center: Search Bar (Desktop) */}
-        <div className="hidden md:flex flex-1 max-w-lg mx-4">
+        <div className={`${activeView === 'orders' ? 'hidden' : 'hidden md:flex'} flex-1 max-w-lg mx-4`}>
           <ProductSearchInput value={searchQuery} onChange={setSearchQuery} />
         </div>
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <button type="button" onClick={() => { setActiveView('orders'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="hidden sm:inline-flex text-xs font-bold text-brand-green px-3 py-2 border rounded-xl">My orders</button>
           {userId && isStaff && <button type="button" onClick={() => account.setOpen(true)} className="hidden sm:inline-flex text-xs font-bold text-brand-green px-3 py-2 border rounded-xl">Account</button>}
           {activeView === 'store' && (
             <nav aria-label="Quick section links" className="hidden xl:flex items-center gap-1 mr-1">
@@ -179,24 +177,6 @@ export const Header: React.FC = () => {
             <Phone className="w-4 h-4" />
           </a>
 
-          {/* Order Tracking Quick Action */}
-          {orders.length > 0 && (
-            <button
-              onClick={() => {
-                // open the most recent order tracking
-                setTrackingOrderId(orders[0].id);
-              }}
-              className="hidden lg:flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-brand-dark hover:text-brand-green hover:bg-brand-bg rounded-xl transition-all"
-              title="Track recent orders"
-            >
-              <PackageCheck className="w-4 h-4 text-brand-green" />
-              <span>Track Orders</span>
-              <span className="w-4 h-4 rounded-full bg-brand-greenLight text-brand-green text-[10px] font-black flex items-center justify-center">
-                {orders.length}
-              </span>
-            </button>
-          )}
-
           {/* Blinkit Green Cart Button (Desktop) */}
           <button
             onClick={() => setIsCartOpen(true)}
@@ -228,7 +208,7 @@ export const Header: React.FC = () => {
       <button type="button" onClick={() => userId ? account.setOpen(true) : setIsLocationModalOpen(true)} className="sm:hidden flex items-center gap-1 px-3 pb-1 text-[11px] text-brand-green font-bold max-w-full">
         <MapPin className="w-3 h-3 shrink-0"/><span className="truncate">Deliver to: {deliveryLocation.address || 'Choose address'}</span><ChevronDown className="w-3 h-3 shrink-0"/>
       </button>
-      <div className="md:hidden px-3 pb-1.5 pt-0.5">
+      <div className={`${activeView === 'orders' ? 'hidden' : 'md:hidden'} px-3 pb-1.5 pt-0.5`}>
         <ProductSearchInput value={searchQuery} onChange={setSearchQuery} compact />
       </div>
       </div>

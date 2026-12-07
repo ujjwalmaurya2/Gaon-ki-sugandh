@@ -5,7 +5,7 @@ import { ShoppingBag, ArrowRight } from 'lucide-react';
 export const FloatingCartBar: React.FC = () => {
   const { cartCount, cartTotal, cartSavings, setIsCartOpen, activeView } = useStore();
 
-  if (cartCount === 0 || activeView === 'admin') return null;
+  if (cartCount === 0 || activeView !== 'store') return null;
 
   return (
     <div className="fixed bottom-16 sm:bottom-4 left-0 right-0 z-30 px-3 max-w-lg mx-auto sm:hidden animate-slide-up">

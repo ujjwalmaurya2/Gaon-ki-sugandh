@@ -1,0 +1,13 @@
+# Customer order history and tracking
+
+Mobile Orders now opens a dedicated `?view=orders` page. Desktop has My orders in the header, and Account includes the same shortcut. All orders, Active and Previous filters run on the server with pages of 20 and Newer/Older controls; this does not depend on the admin store's 500-order cache. Delivered, cancelled, expired and payment-failed orders are Previous; unsuccessful delivery attempts remain Active. Cards show date, item summary, amount, payment status and Track order/View details.
+
+Customer queries explicitly filter by signed-in customer ID and online channel in addition to existing RLS, including for the personal history of staff accounts. Tracking fetches the selected order directly, including orders outside the recent cache, and shows the status timeline, stored update history and order summary. Staff retain their RLS-authorized tracking access from admin. Cancellation of an unpaid tracked order uses its actual database ID and the existing authenticated cancellation RPC.
+
+The page and open tracker refresh every 20 seconds while visible, on focus/reconnect, or using Refresh. Updates come from saved store statuses; this does not invent GPS/live-driver positions or delivery promises. Failed refreshes show an error and retain only data from the same account/request key. Cleanup cancels listeners/timers, overlapping fetches are suppressed and stale account/page responses are discarded. No order/contact details are persisted to browser storage. A signed-out user sees Google sign-in.
+
+No new SQL, ENV or Edge Function deployment is required. Existing order/profile RLS and order tables are reused. Deploy the frontend after checks. Deep links preserve Orders as the return view when tracking is closed; refreshing Orders restores its route. Header category navigation remains on the storefront, and the mobile cart bar does not cover order cards.
+
+Verification includes a real Chromium test of Orders navigation, active/history cards, pagination, current and historical tracking, focus refresh and the actual 20-second tracking interval, account isolation, stale-response rejection and guest sign-in. The browser test controls Store/API boundaries; it does not assert that a production customer's real orders were inspected. Database/payment regression and navigation tests cover the existing server boundaries and route round-trip.
+
+Results: the Chromium browser regression passed, all 100 automated regression tests passed, production build passed, and lint exited successfully with warnings. No live order or payment was created for this verification.

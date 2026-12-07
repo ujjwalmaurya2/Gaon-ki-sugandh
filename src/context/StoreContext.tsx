@@ -115,8 +115,8 @@ interface StoreContextType {
   signOut: () => Promise<void>;
 
   // UI state
-  activeView: 'store' | 'admin';
-  setActiveView: (view: 'store' | 'admin') => void;
+  activeView: 'store' | 'admin' | 'orders';
+  setActiveView: (view: 'store' | 'admin' | 'orders') => void;
   selectedCategory: CategoryId | 'all';
   setSelectedCategory: (cat: CategoryId | 'all') => void;
   searchQuery: string;
@@ -224,7 +224,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // 11. Navigation & Modals UI state (initialized synchronously from URL query parameters)
   const initialNav = useRef(parseNavFromQuery(window.location.search)).current;
 
-  const [activeView, setActiveViewState] = useState<'store' | 'admin'>(initialNav.view);
+  const [activeView, setActiveViewState] = useState<NavigationParams['view']>(initialNav.view);
   const [selectedCategory, setSelectedCategoryState] = useState<CategoryId | 'all'>(initialNav.category);
   const [searchQuery, setSearchQueryState] = useState(initialNav.q);
   const [selectedProductForDetail, setSelectedProductForDetailState] = useState<Product | null>(() => {
@@ -282,7 +282,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       initialNav.location ||
       initialNav.category !== 'all' ||
       Boolean(initialNav.q) ||
-      initialNav.view === 'admin';
+      initialNav.view !== 'store';
 
     if (isSubRoute && (!window.history.state || typeof window.history.state.gks_nav !== 'number')) {
       // Direct landing on sub-route (e.g. WhatsApp product link or page refresh)
@@ -714,7 +714,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [getCurrentParams]);
 
-  const setActiveView = useCallback((view: 'store' | 'admin') => {
+  const setActiveView = useCallback((view: NavigationParams['view']) => {
     if (isPopNavRef.current) {
       setActiveViewState(view);
       return;

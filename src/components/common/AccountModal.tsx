@@ -38,7 +38,7 @@ function AccountDialog(){
     <button disabled={busy} className="underline" onClick={()=>{setForm(customerFromAccount({...a.data!,addresses:[address]}));setEditing(address.id);setPin(false);setAddressMode(true);}}>Edit</button>
     <button disabled={busy} className="text-red-700" onClick={()=>{if(confirm('Delete this saved address? Existing orders keep their original address.'))void act(async()=>{const r=await requireSupabase().from('addresses').delete().eq('id',address.id);if(r.error)throw Error(r.error.message);await a.reload();});}}>Delete</button>
    </div></article>)}
-   <div className="border-t pt-4 flex gap-4">{isStaff&&<button onClick={()=>{setActiveView('admin');a.setOpen(false);}} className="font-bold text-brand-green">Store admin</button>}<button disabled={busy} onClick={()=>void act(async()=>{await signOut();a.setOpen(false);})} className="font-bold text-red-700">Log out</button></div>
+   <div className="border-t pt-4 flex flex-wrap gap-4"><button onClick={()=>{setActiveView('orders');a.setOpen(false);}} className="font-bold text-brand-green">My orders</button>{isStaff&&<button onClick={()=>{setActiveView('admin');a.setOpen(false);}} className="font-bold text-brand-green">Store admin</button>}<button disabled={busy} onClick={()=>void act(async()=>{await signOut();a.setOpen(false);})} className="font-bold text-red-700">Log out</button></div>
   </>}
  </section></div>,document.body);
 }
