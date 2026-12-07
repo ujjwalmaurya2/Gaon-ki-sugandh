@@ -65,6 +65,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
 
   // Active view: terminal or history
   const [activeSubTab, setActiveSubTab] = useState<'terminal' | 'history'>('terminal');
+  const [mobilePosPane, setMobilePosPane] = useState<'catalog' | 'bill'>('catalog');
 
   // Search & category filter for product catalog
   const [searchQuery, setSearchQuery] = useState('');
@@ -677,8 +678,12 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
       )}
       {activeSubTab === 'terminal' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="md:hidden flex gap-2 p-1 bg-white border rounded-2xl sticky top-[72px] z-10" role="group" aria-label="Mobile POS view">
+            <button onClick={() => setMobilePosPane('catalog')} aria-pressed={mobilePosPane === 'catalog'} className={`flex-1 px-3 rounded-xl text-xs font-bold ${mobilePosPane === 'catalog' ? 'bg-brand-green text-white' : 'text-brand-muted'}`}>Browse products</button>
+            <button onClick={() => setMobilePosPane('bill')} aria-pressed={mobilePosPane === 'bill'} className={`flex-1 px-3 rounded-xl text-xs font-bold ${mobilePosPane === 'bill' ? 'bg-brand-green text-white' : 'text-brand-muted'}`}>Current bill ({cartItemsCount})</button>
+          </div>
           {/* Left Column: Product Catalog & Search (7 Cols) */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className={`lg:col-span-7 space-y-4 ${mobilePosPane === 'catalog' ? '' : 'hidden md:block'}`}>
             <div className="bg-white p-4 rounded-2xl border border-brand-border shadow-xs space-y-3">
               {/* Search & Category Pills */}
               <div className="flex flex-col sm:flex-row gap-2.5">
@@ -838,7 +843,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
           </div>
 
           {/* Right Column: Active Bill & Payment Panel (5 Cols) */}
-          <div className="lg:col-span-5 space-y-4 sticky top-16">
+          <div className={`admin-pos-bill lg:col-span-5 space-y-4 sticky top-16 ${mobilePosPane === 'bill' ? '' : 'hidden md:block'}`}>
             <div className="bg-white rounded-2xl border border-brand-border p-4 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-brand-border pb-3">
                 <div className="flex items-center gap-2">

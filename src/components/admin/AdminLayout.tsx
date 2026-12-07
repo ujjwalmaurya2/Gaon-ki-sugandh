@@ -15,6 +15,9 @@ import { PushNotificationsTab } from './PushNotificationsTab';
 import { BarcodesTab } from './BarcodesTab';
 import { DeliveryTab } from './DeliveryTab';
 import { SignInPanel } from '../common/SignInModal';
+import { AdminMobileMenu } from './AdminMobileMenu';
+import { useAdminMobileTables } from './useAdminMobileTables';
+import './AdminMobile.css';
 import { 
   LayoutDashboard, 
   ShoppingBag, 
@@ -33,11 +36,15 @@ import {
   Receipt,
   BarChart3,
   Users,
-  Navigation
+  Navigation,
+  RefreshCw,
+  MoreHorizontal
 } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
-  const { setActiveView, settings, orders, adminProducts: products, offers, offlineSales, userId, profile, isStaff, isOwner, signOut } = useStore();
+  const { setActiveView, settings, orders, adminProducts: products, offers, offlineSales, userId, profile, isStaff, isOwner, signOut, refreshCatalogue, refreshOrders, refreshInventoryLog } = useStore();
+  const contentRef = useAdminMobileTables(isStaff);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -93,6 +100,12 @@ export const AdminLayout: React.FC = () => {
     { id: 'barcodes', label: 'Barcodes & Labels', icon: <Tag className="w-4 h-4" /> },
     { id: 'settings', label: 'Store Settings', icon: <Settings className="w-4 h-4" /> },
   ].filter((item) => isOwner || item.staff);  // UI convenience only; the database enforces every permission
+  const selectTab = (tab: string) => {
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
+    if (window.matchMedia('(max-width: 767px)').matches) window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  const quickTabs = ['dashboard', 'orders', 'inventory', 'pos'];
 
   // Access gate: the panel renders only for an active staff/owner account (role read from the database).
   if (!isStaff) {
@@ -121,12 +134,13 @@ export const AdminLayout: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-brand-bg flex flex-col antialiased">
+    <div className="gks-admin min-h-screen bg-brand-bg flex flex-col antialiased">
       {/* Admin Top Bar */}
-      <header className="bg-brand-green text-white px-4 sm:px-6 py-2.5 flex items-center justify-between border-b border-brand-greenDark shadow-sm sticky top-0 z-30">
+      <header className="gks-admin-header bg-brand-green text-white px-4 sm:px-6 py-2.5 flex items-center justify-between border-b border-brand-greenDark shadow-sm sticky top-0 z-30">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Open admin menu" aria-expanded={mobileMenuOpen}
             className="md:hidden p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -151,6 +165,7 @@ export const AdminLayout: React.FC = () => {
           <span className="hidden lg:inline text-[11px] text-white/80">{profile?.email}</span>
           <button
             onClick={signOut}
+            aria-label="Sign out of admin"
             className="px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -163,13 +178,17 @@ export const AdminLayout: React.FC = () => {
             className="px-3.5 py-1.5 bg-brand-yellow hover:bg-yellow-400 text-brand-dark rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
           >
             <Store className="w-4 h-4" />
-            <span>View Customer Store</span>
+            <span className="hidden sm:inline">View Customer Store</span><span className="sm:hidden">Store</span>
           </button>
         </div>
       </header>
+      <div className="md:hidden px-3 py-3 bg-white border-b flex items-center justify-between gap-3">
+        <div className="min-w-0"><p className="text-[10px] font-bold text-brand-muted uppercase">Store management</p><h2 className="font-black text-sm">{navItems.find(item => item.id === activeTab)?.label}</h2></div>
+        <button aria-label="Refresh admin data" disabled={refreshing} onClick={async () => { setRefreshing(true); try { await Promise.all([refreshCatalogue(), refreshOrders(), refreshInventoryLog()]); } finally { setRefreshing(false); } }} className="min-h-11 px-3 border rounded-xl text-xs font-bold text-brand-green flex items-center gap-2"><RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`}/>{refreshing ? 'Refreshing…' : 'Refresh'}</button>
+      </div>
 
       {/* Main Admin Body */}
-      <div className="flex-1 flex max-w-7xl w-full mx-auto p-3 sm:p-6 gap-6">
+      <div className="flex-1 flex max-w-7xl w-full min-w-0 mx-auto p-3 sm:p-6 gap-6">
         {/* Sidebar (Desktop) */}
         <aside className="hidden md:flex flex-col w-56 shrink-0 space-y-1">
           <div className="p-3 bg-white rounded-2xl border border-brand-border space-y-1 shadow-xs">
@@ -218,62 +237,11 @@ export const AdminLayout: React.FC = () => {
         </aside>
 
         {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-40 md:hidden bg-black/50 backdrop-blur-xs flex">
-            <div className="w-64 bg-white h-full p-4 space-y-2 shadow-2xl flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between border-b border-brand-border pb-3 mb-3">
-                  <span className="font-black text-brand-dark text-sm">Navigation</span>
-                  <button onClick={() => setMobileMenuOpen(false)} className="text-brand-muted">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <div className="space-y-1">
-                  {navItems.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => {
-                        setActiveTab(item.id);
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                        activeTab === item.id
-                          ? 'bg-brand-green text-white'
-                          : 'text-brand-dark hover:bg-brand-bg'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        {item.icon}
-                        <span>{item.label}</span>
-                      </div>
-                      {item.badge && (
-                        <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-brand-yellow text-brand-dark">
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-brand-border">
-                <button
-                  onClick={() => {
-                    setActiveView('store');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full py-2.5 bg-brand-yellow text-brand-dark text-xs font-black rounded-xl text-center"
-                >
-                  View Storefront
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {mobileMenuOpen && <AdminMobileMenu items={navItems} active={activeTab} onSelect={selectTab} onClose={() => setMobileMenuOpen(false)} onStore={() => { setActiveView('store'); setMobileMenuOpen(false); }}/>
+        }
 
         {/* Active Tab View */}
-        <main className="flex-1 min-w-0">
+        <main ref={contentRef} className="gks-admin-content flex-1 min-w-0" data-admin-section={activeTab}>
           {activeTab === 'dashboard' && <DashboardTab onNavigate={(tab) => setActiveTab(tab)} />}
           <div hidden={activeTab !== 'pos'}><PosTab active={activeTab === 'pos'} onAssignBarcode={isOwner?(code=>{setBarcodeCandidate(code);setActiveTab('barcodes');}):undefined} /></div>
           {activeTab === 'orders' && <OrdersTab />}
@@ -290,6 +258,18 @@ export const AdminLayout: React.FC = () => {
           {activeTab === 'barcodes' && isOwner && <BarcodesTab candidate={barcodeCandidate} />}
         </main>
       </div>
+      <nav aria-label="Mobile admin shortcuts" className="admin-mobile-dock md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t shadow-lg grid grid-cols-5 px-2 pt-2">
+        {quickTabs.map(id => {
+          const item = navItems.find(entry => entry.id === id);
+          if (!item) return null;
+          return <button key={id} aria-label={`Admin ${id}`} aria-current={activeTab === id ? 'page' : undefined} onClick={() => selectTab(id)} className={`relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold ${activeTab === id ? 'text-brand-green bg-emerald-50' : 'text-brand-muted'}`}>
+            {item.icon}<span>{id === 'dashboard' ? 'Overview' : id === 'orders' ? 'Orders' : id === 'inventory' ? 'Stock' : 'POS'}</span>
+            {id === 'orders' && openOrders > 0 && <span className="absolute top-0 right-2 text-[9px] bg-brand-green text-white rounded-full px-1.5">{openOrders}</span>}
+            {id === 'inventory' && lowStockCount > 0 && <span className="absolute top-0 right-2 text-[9px] bg-red-600 text-white rounded-full px-1.5">{lowStockCount}</span>}
+          </button>;
+        })}
+        <button aria-label="More admin sections" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)} className={`flex flex-col items-center justify-center gap-1 text-[10px] font-bold rounded-xl ${!quickTabs.includes(activeTab) ? 'text-brand-green bg-emerald-50' : 'text-brand-muted'}`}><MoreHorizontal className="w-5 h-5"/><span>More</span></button>
+      </nav>
     </div>
   );
 };

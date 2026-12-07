@@ -1,0 +1,51 @@
+/* Mobile overrides are scoped to admin. Desktop and printed receipts retain their layouts. */
+@media screen and (max-width: 767px) {
+  .gks-admin { width: 100%; min-width: 0; }
+  .gks-admin-header { padding: 8px 12px; gap: 8px; min-height: 60px; }
+  .gks-admin-header > div { min-width: 0; gap: 8px; }
+  .gks-admin-header > div:first-child { flex: 1; }
+  .gks-admin-header > div:last-child { flex-shrink: 0; gap: 6px; }
+  .gks-admin-header > div:first-child > div, .gks-admin-header > div:first-child > div > div { min-width: 0; }
+  .gks-admin-header button { min-height: 44px; min-width: 44px; padding: 8px; }
+  .gks-admin-header h1 { display: block; min-width: 0; font-size: 13px; }
+  .gks-admin-header h1 > span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 135px; }
+  .gks-admin-content { min-width: 0; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .gks-admin-content > div, .gks-admin-content form, .gks-admin-content fieldset { min-width: 0; max-width: 100%; }
+  .gks-admin-content :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px; min-height: 44px; max-width: 100%; min-width: 0; }
+  .gks-admin-content input[type="checkbox"], .gks-admin-content input[type="radio"] { width: 20px; height: 20px; }
+  .gks-admin-content button { min-height: 44px; touch-action: manipulation; }
+  .gks-admin :is(button, input, select, textarea):focus-visible { outline: 3px solid #F8CB46; outline-offset: 2px; }
+  .gks-admin-content form label { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .gks-admin-content form fieldset > label { flex: 1 1 100%; }
+  .gks-admin-content form fieldset > label :is(input, select, textarea) { width: 100%; }
+  .gks-admin-content form .grid-cols-12 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gks-admin-content form .grid-cols-12 > * { grid-column: span 1; min-width: 0; }
+  .gks-admin-content form .grid-cols-12 > :first-child { grid-column: 1 / -1; }
+  .gks-admin-content [data-mobile-cards] { display: block; width: 100%; min-width: 0; border: 0; }
+  .gks-admin-content [data-mobile-cards] > thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .gks-admin-content [data-mobile-cards] > tbody { display: grid; gap: 12px; padding: 12px; width: 100%; }
+  .gks-admin-content [data-mobile-cards] > tbody > tr { display: block; width: 100%; min-width: 0; padding: 12px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; }
+  .gks-admin-content [data-mobile-cards] > tbody > tr > td { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; width: auto; min-width: 0; max-width: 100%; padding: 7px 0; border: 0; text-align: left; overflow-wrap: anywhere; white-space: normal; }
+  .gks-admin-content [data-mobile-cards] > tbody > tr > td[data-mobile-label]:not([data-mobile-label=""])::before { content: attr(data-mobile-label); flex: 0 0 100%; color: #6B7280; font-size: 10px; font-weight: 700; line-height: 1.4; text-transform: uppercase; letter-spacing: 0.025em; }
+  .gks-admin-content [data-mobile-cards] > tbody > tr > td > * { min-width: 0; max-width: 100%; }
+  .gks-admin-content [data-mobile-cards] td .flex { flex-wrap: wrap; }
+  .gks-admin-content [data-admin-modal] { align-items: center; padding: 10px; }
+  .gks-admin-content [data-admin-modal] > div { max-height: calc(100dvh - 20px); overflow-y: auto; overscroll-behavior: contain; }
+  .gks-admin-content [data-admin-modal] form { max-height: calc(100dvh - 100px); }
+  .admin-stock-movement[data-expanded="false"] fieldset, .admin-stock-movement[data-expanded="false"] > p { display: none; }
+  .admin-stock-movement[data-expanded="false"] { padding: 8px 12px; }
+  .admin-mobile-dock { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .admin-mobile-dock button { min-height: 52px; min-width: 0; }
+  .admin-mobile-dock span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gks-admin-content .admin-dashboard-kpis > div { padding: 12px; overflow-wrap: anywhere; }
+  .gks-admin-content .admin-dashboard-kpis > div > div:first-child { align-items: flex-start; gap: 5px; }
+  .gks-admin-content .admin-dashboard-kpis > div > div:first-child > div { width: 28px; height: 28px; flex-shrink: 0; }
+  .gks-admin-content .admin-dashboard-kpis h3 { font-size: 20px; }
+  .gks-admin-content .admin-pos-bill { position: static; }
+}
+@media screen and (max-width: 359px) {
+  .gks-admin-header > div:first-child > div > div:first-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gks-admin *, .gks-admin *::before, .gks-admin *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

@@ -1,0 +1,13 @@
+# Mobile store administration
+
+The owner/staff panel now has a mobile command dock for Overview, Orders, Stock, POS and More. More opens a searchable menu containing all sections allowed by the existing role gate. The menu scrolls within the device viewport, locks background scroll, traps keyboard focus, supports Escape/backdrop close and releases the lock when resizing to desktop. The compact header retains account/store actions; a mobile Refresh action reloads catalogue, orders and inventory logs without writing data.
+
+Inventory has phone cards showing product/pack/SKU, available stock, reserved stock, physical stock and threshold status. Search combines with All/Low/Out-of-stock filters. Existing reason-based adjustments and exact-count correction handlers are reused. The movement form starts collapsed on mobile so stock is visible sooner. The low-stock banner links to the review filter; bulk restocking remains available inside the expanded movement controls with a confirmation. Desktop retains its table and bulk restock banner.
+
+Orders, products, delivery, team, barcode lists, reports and other admin tables reuse their existing React rows/actions. `useAdminMobileTables` attaches labels from table headers; screen-only CSS presents labeled cards under 768px. Dynamic row updates are observed with a frame-coalesced MutationObserver, with cleanup on unmount. POS receipt and label preview markup is excluded. Native table roles are retained explicitly. Desktop and print CSS are not overridden by the mobile presentation.
+
+Mobile inputs/selects use 16px type and 44px minimum height; action targets, forms, dialogs and safe-area padding were adjusted. Product variant forms wrap to two columns. The POS terminal has Browse products/Current bill views on phones, retaining both pane states and the existing desktop layout. No order, payment, barcode, role or stock mutation logic is replaced.
+
+No SQL, new ENV variables or Edge Function deployments are required.
+
+Verification: all 100 existing regression tests and the production build passed. The Chromium regression `tests/ui/admin-mobile-browser.mjs` uses the real AdminLayout and all 14 tabs with controlled Store/API fixture data. It checks 320px and 390px screens, primary flows at 375px/430px, 1440px desktop tables, menu search/Escape/resize cleanup, stock filters and count dialog, POS pane switching, staff navigation, horizontal page overflow, and absence of mutation calls/page errors. Screenshots were visually reviewed and used to reduce inventory header/banner space. These checks do not claim inspection of a production owner's session or device keyboard permissions.

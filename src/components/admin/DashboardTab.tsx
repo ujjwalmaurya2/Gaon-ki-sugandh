@@ -66,7 +66,7 @@ export const DashboardTab: React.FC<{ onNavigate: (tab: string) => void }> = ({ 
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="admin-dashboard-kpis grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Today's Sales */}
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-brand-border shadow-xs hover:border-brand-green transition-all">
           <div className="flex items-center justify-between">

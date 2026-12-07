@@ -29,6 +29,8 @@ export const InventoryTab: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'inventory' | 'history'>('inventory');
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
+  const [movementExpanded, setMovementExpanded] = useState(false);
   const [editingStockItem, setEditingStockItem] = useState<{
     productId: string;
     variantId: string;
@@ -60,9 +62,10 @@ export const InventoryTab: React.FC = () => {
 
   const filteredRows = allInventoryRows.filter(
     (row) =>
+      (stockFilter === 'all' || (stockFilter === 'low' ? row.stock <= row.lowStockThreshold : row.stock <= 0)) && (
       row.productName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       row.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      row.variantName.toLowerCase().includes(searchQuery.toLowerCase())
+      row.variantName.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
   const lowStockRows = allInventoryRows.filter(
@@ -99,7 +102,7 @@ export const InventoryTab: React.FC = () => {
     <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+        <div className="hidden md:block">
           <h2 className="text-xl sm:text-2xl font-black text-brand-dark tracking-tight">
             Inventory & Stock Engine
           </h2>
@@ -109,7 +112,7 @@ export const InventoryTab: React.FC = () => {
         </div>
 
         {/* View Toggle */}
-        <div className="flex items-center gap-2 bg-brand-bg p-1 rounded-xl border border-brand-border">
+        <div className="flex flex-wrap items-center gap-2 bg-brand-bg p-1 rounded-xl border border-brand-border">
           <button
             onClick={() => setActiveTab('inventory')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
@@ -136,7 +139,7 @@ export const InventoryTab: React.FC = () => {
 
       {/* Low Stock Warning Banner if any */}
       {lowStockRows.length > 0 && activeTab === 'inventory' && (
-        <div className="p-4 bg-amber-50 border border-amber-300 rounded-2xl flex items-center justify-between">
+        <div className="hidden md:flex p-4 bg-amber-50 border border-amber-300 rounded-2xl gap-3 items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700">
               <AlertTriangle className="w-5 h-5" />
@@ -164,6 +167,7 @@ export const InventoryTab: React.FC = () => {
           </button>
         </div>
       )}
+      {lowStockRows.length > 0 && activeTab === 'inventory' && <div className="md:hidden flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><span className="flex items-center gap-2 font-bold"><AlertTriangle className="w-4 h-4 shrink-0"/>{lowStockRows.length} packs need restocking</span><button onClick={() => setStockFilter('low')} className="font-bold underline shrink-0 px-2">Review stock</button></div>}
 
       {/* Main Content: Inventory Table OR History Log */}
       {activeTab === 'inventory' && <form onSubmit={async e => {
@@ -174,14 +178,19 @@ export const InventoryTab: React.FC = () => {
         try { await adjustInventory(movementVariant, movementType, quantity, movementReason.trim(), movementKey); setMovementKey(newKey()); setMovementReason(''); showToast('Stock movement recorded', 'success'); await Promise.all([refreshCatalogue(), refreshInventoryLog()]); }
         catch (e) { showToast((e as Error).message, 'error'); }
         finally { setMovementBusy(false); }
-      }} className="bg-white border rounded-2xl p-4 space-y-3 text-xs">
-        <h3 className="font-black">Record stock receipt, damage, expiry or return</h3>
+      }} data-expanded={movementExpanded} className="admin-stock-movement bg-white border rounded-2xl p-4 space-y-3 text-xs">
+        <h3 className="font-black hidden md:block">Record stock receipt, damage, expiry or return</h3>
+        <button type="button" onClick={() => setMovementExpanded(value => !value)} aria-expanded={movementExpanded} className="md:hidden flex items-center justify-between gap-2 w-full text-left font-bold text-brand-green"><span>Record stock movement</span><span>{movementExpanded ? '− Close' : '+ Open'}</span></button>
         <fieldset disabled={movementBusy} className="flex flex-wrap gap-3 items-end">
           <label>Pack<select required value={movementVariant} onChange={e => { setMovementVariant(e.target.value); setMovementKey(newKey()); }} className="block max-w-64 border p-2 rounded-lg"><option value="">Choose pack</option>{allInventoryRows.map(r => <option key={r.variantId} value={r.variantId}>{r.productName} · {r.variantName}</option>)}</select></label>
           <label>Movement<select value={movementType} onChange={e => { setMovementType(e.target.value as ManualMovement); setMovementKey(newKey()); }} className="block border p-2 rounded-lg"><option value="purchase">Purchase / stock in</option><option value="damage">Damaged / expired / loss (stock out)</option><option value="return">Physical customer return (stock in)</option><option value="adjustment">Count correction (+ or −)</option></select></label>
           <label>Whole units<input required type="number" step="1" min={movementType === 'adjustment' ? -100000 : 1} max={100000} value={movementQuantity} onChange={e => { setMovementQuantity(e.target.value); setMovementKey(newKey()); }} className="block w-28 border p-2 rounded-lg" /></label>
           <label className="flex-1 min-w-48">Reason / supplier / return reference<input required minLength={3} maxLength={500} value={movementReason} onChange={e => setMovementReason(e.target.value)} className="block w-full border p-2 rounded-lg" /></label>
           <button className="px-4 py-2 rounded-xl bg-brand-green text-white font-bold">{movementBusy ? 'Saving…' : 'Record movement'}</button>
+          {lowStockRows.length > 0 && <button type="button" className="md:hidden px-4 py-2 border border-amber-300 rounded-xl text-amber-900 font-bold" onClick={() => {
+            if (!confirm(`Add 20 units to each of ${lowStockRows.length} low-stock packs? Record only stock physically received.`)) return;
+            lowStockRows.forEach(row => { void adjustStock(row.productId, row.variantId, 20, 'Bulk restock', 'purchase'); });
+          }}>Restock all low packs (+20)</button>}
         </fieldset>
         <p className="text-brand-muted">Damage/expiry removes physical stock. Returns here record goods only, without issuing a refund. Do not restock the same return again through order reversal.</p>
       </form>}
@@ -199,8 +208,25 @@ export const InventoryTab: React.FC = () => {
             />
           </div>
 
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Stock filters">
+            {(['all', 'low', 'out'] as const).map(filter => <button key={filter} onClick={() => setStockFilter(filter)} aria-pressed={stockFilter === filter} className={`px-3 py-2 rounded-full border text-xs font-bold ${stockFilter === filter ? 'bg-brand-green border-brand-green text-white' : 'bg-white text-brand-muted'}`}>
+              {filter === 'all' ? `All packs (${allInventoryRows.length})` : filter === 'low' ? `Low stock (${lowStockRows.length})` : `Out of stock (${allInventoryRows.filter(row => row.stock <= 0).length})`}
+            </button>)}
+          </div>
+
+          <div className="md:hidden space-y-3" data-admin-stock-cards>
+            {filteredRows.map(row => <article key={row.variantId} className="bg-white rounded-2xl border border-brand-border p-4 space-y-3">
+              <div className="flex items-start gap-3"><img src={row.image || '/brand/logo.png'} alt="" className="w-12 h-12 rounded-xl border object-contain shrink-0"/><div className="min-w-0 flex-1"><h3 className="text-sm font-black break-words">{row.productName}</h3><p className="text-xs text-brand-muted mt-1">{row.variantName} · ₹{row.sellingPrice}</p><p className="text-[10px] font-mono text-brand-muted break-all mt-1">{row.sku}</p></div></div>
+              <div className="flex items-center justify-between gap-2 text-xs"><span className={`font-bold px-2 py-1 rounded-full ${row.stock <= 0 ? 'bg-red-50 text-red-700' : row.stock <= row.lowStockThreshold ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-brand-green'}`}>{row.stock <= 0 ? 'Out of stock' : row.stock <= row.lowStockThreshold ? 'Low stock' : 'In stock'}</span><span className="text-brand-muted">Alert at {row.lowStockThreshold} units</span></div>
+              <dl className="grid grid-cols-3 gap-2 rounded-xl bg-brand-bg p-3 text-center"><div><dt className="text-[10px] text-brand-muted">Available</dt><dd className="font-black text-lg">{row.stock}</dd></div><div><dt className="text-[10px] text-brand-muted">Reserved</dt><dd className="font-black text-lg">{row.reserved}</dd></div><div><dt className="text-[10px] text-brand-muted">On hand</dt><dd className="font-black text-lg">{row.onHand}</dd></div></dl>
+              <div className="flex flex-wrap gap-2"><button aria-label={`Remove one unit of ${row.productName} ${row.variantName}`} disabled={row.stock <= 0} onClick={() => quickAdjust(row, -1)} className="flex-1 rounded-xl border px-3 text-xs font-bold disabled:opacity-40">−1</button>{[1,5,10].map(change => <button key={change} aria-label={`Add ${change} units of ${row.productName} ${row.variantName}`} onClick={() => quickAdjust(row, change)} className="flex-1 rounded-xl border border-brand-green/25 bg-emerald-50 text-brand-green px-3 text-xs font-bold">+{change}</button>)}</div>
+              <button onClick={() => handleOpenSetExact(row)} className="w-full border rounded-xl text-xs font-bold text-brand-green">Set physical count</button>
+            </article>)}
+            {!filteredRows.length && <p className="text-sm text-brand-muted bg-white border rounded-2xl p-5">No packs match this search and stock filter.</p>}
+          </div>
+
           {/* Table */}
-          <div className="bg-white rounded-2xl border border-brand-border overflow-hidden shadow-xs">
+          <div className="hidden md:block bg-white rounded-2xl border border-brand-border overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-brand-bg text-brand-muted font-bold uppercase tracking-wider text-[10px] border-b border-brand-border">
