@@ -17,9 +17,11 @@ import {
   Phone,
   FileText
 } from 'lucide-react';
+import { CopyCoordsButton } from '../delivery/CopyCoordsButton';
 
 export const OrdersTab: React.FC = () => {
-  const { orders, updateOrderStatus, cancelOrder, setTrackingOrderId, settings, deliverySettings, isOwner } = useStore();
+  const { orders, updateOrderStatus, cancelOrder, setTrackingOrderId, settings, deliverySettings, isOwner, showToast } = useStore();
+  const handleCoordsCopied = (coords: string) => showToast(`Coordinates copied: ${coords}`, 'success');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
@@ -138,18 +140,26 @@ export const OrdersTab: React.FC = () => {
                           {order.customer.city} ({order.customer.pincode})
                         </span>
                         {isOwner && order.customer.lat != null && order.customer.lng != null && (
-                          <a
-                            href={externalMapDirectionsUrl(order.customer.lat, order.customer.lng, deliverySettings.storeLat, deliverySettings.storeLng)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-mono font-bold text-brand-green hover:underline"
-                          >
-                            <MapPin className="w-3 h-3 shrink-0" />
-                            <span>{order.customer.lat.toFixed(5)}, {order.customer.lng.toFixed(5)}</span>
-                            {order.deliveryDistanceMeters != null && (
-                              <span>({formatDistanceKm(order.deliveryDistanceMeters)})</span>
-                            )}
-                          </a>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <a
+                              href={externalMapDirectionsUrl(order.customer.lat, order.customer.lng, deliverySettings.storeLat, deliverySettings.storeLng)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-brand-green hover:underline"
+                            >
+                              <MapPin className="w-3 h-3 shrink-0" />
+                              <span>{order.customer.lat.toFixed(5)}, {order.customer.lng.toFixed(5)}</span>
+                              {order.deliveryDistanceMeters != null && (
+                                <span>({formatDistanceKm(order.deliveryDistanceMeters)})</span>
+                              )}
+                            </a>
+                            <CopyCoordsButton
+                              lat={order.customer.lat}
+                              lng={order.customer.lng}
+                              compact
+                              onCopied={handleCoordsCopied}
+                            />
+                          </div>
                         )}
                       </td>
 
@@ -303,12 +313,20 @@ export const OrdersTab: React.FC = () => {
                 <p className="text-brand-muted">{selectedOrderForInvoice.customer.addressLine1}, {selectedOrderForInvoice.customer.city} ({selectedOrderForInvoice.customer.pincode})</p>
                 <p className="text-brand-muted">Phone: {selectedOrderForInvoice.customer.phone}</p>
                 {isOwner && selectedOrderForInvoice.customer.lat != null && selectedOrderForInvoice.customer.lng != null && (
-                  <p className="font-mono text-[10px] text-brand-green font-bold">
-                    GPS: {selectedOrderForInvoice.customer.lat.toFixed(5)}, {selectedOrderForInvoice.customer.lng.toFixed(5)}
-                    {selectedOrderForInvoice.deliveryDistanceMeters != null
-                      ? ` • Road distance: ${formatDistanceKm(selectedOrderForInvoice.deliveryDistanceMeters)}`
-                      : ''}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-[10px] text-brand-green font-bold">
+                      GPS: {selectedOrderForInvoice.customer.lat.toFixed(5)}, {selectedOrderForInvoice.customer.lng.toFixed(5)}
+                      {selectedOrderForInvoice.deliveryDistanceMeters != null
+                        ? ` • Road distance: ${formatDistanceKm(selectedOrderForInvoice.deliveryDistanceMeters)}`
+                        : ''}
+                    </p>
+                    <CopyCoordsButton
+                      lat={selectedOrderForInvoice.customer.lat}
+                      lng={selectedOrderForInvoice.customer.lng}
+                      compact
+                      onCopied={handleCoordsCopied}
+                    />
+                  </div>
                 )}
               </div>
 

@@ -11,6 +11,7 @@ import {
   Phone,
   IndianRupee,
 } from 'lucide-react';
+import { CopyCoordsButton } from '../delivery/CopyCoordsButton';
 import { useStore } from '../../context/StoreContext';
 import type { AdminDeliveryOrder, OrderStatus } from '../../types';
 import { fetchAdminDeliveryOrders } from '../../services/delivery';
@@ -33,7 +34,8 @@ const DB_STATUS_FILTERS: { label: string; value: string }[] = [
 ];
 
 export const DeliveryTab: React.FC = () => {
-  const { deliverySettings, updateOrderStatus, orders, isOwner } = useStore();
+  const { deliverySettings, updateOrderStatus, orders, isOwner, showToast } = useStore();
+  const handleCoordsCopied = (coords: string) => showToast(`Coordinates copied: ${coords}`, 'success');
   const [rows, setRows] = useState<AdminDeliveryOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -334,9 +336,16 @@ export const DeliveryTab: React.FC = () => {
                     </div>
                   )}
                   {selected.deliveryLat != null && selected.deliveryLng != null && (
-                    <div className="text-[10px] font-mono text-brand-muted">
-                      Coords: {selected.deliveryLat.toFixed(5)}, {selected.deliveryLng.toFixed(5)} (
-                      {selected.deliveryLocationSource ?? 'pin'})
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      <div className="text-[10px] font-mono text-brand-muted">
+                        Coords: {selected.deliveryLat.toFixed(5)}, {selected.deliveryLng.toFixed(5)} (
+                        {selected.deliveryLocationSource ?? 'pin'})
+                      </div>
+                      <CopyCoordsButton
+                        lat={selected.deliveryLat}
+                        lng={selected.deliveryLng}
+                        onCopied={handleCoordsCopied}
+                      />
                     </div>
                   )}
                 </div>
@@ -423,9 +432,17 @@ export const DeliveryTab: React.FC = () => {
                           {o.addressLine1}, {o.city} ({o.pincode})
                         </span>
                         {o.deliveryLat != null && o.deliveryLng != null ? (
-                          <span className="text-[10px] font-mono text-brand-green block">
-                            {o.deliveryLat.toFixed(4)}, {o.deliveryLng.toFixed(4)}
-                          </span>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-mono text-brand-green">
+                              {o.deliveryLat.toFixed(5)}, {o.deliveryLng.toFixed(5)}
+                            </span>
+                            <CopyCoordsButton
+                              lat={o.deliveryLat}
+                              lng={o.deliveryLng}
+                              compact
+                              onCopied={handleCoordsCopied}
+                            />
+                          </div>
                         ) : (
                           <span className="text-[10px] text-brand-muted block">No GPS pin</span>
                         )}
