@@ -3,6 +3,14 @@ import type { Category } from '../types';
 // Authoritative storefront categories matching the Gaon Ki Sugandh Product & Price Catalog PDF.
 export const CATEGORIES: Category[] = [
   {
+    id: 'oils',
+    name: 'Edible Oils',
+    hindiName: 'खाद्य तेल',
+    icon: 'Droplets',
+    image: '/products/yellow-mustard-oil.webp',
+    description: 'Til Oil, Alsi Oil, Groundnut Oil, Yellow Mustard Oil & Kali Mustard Oil',
+  },
+  {
     id: 'dry-fruits',
     name: 'Dry Fruits & Snacks',
     hindiName: 'सूखे मेवे व चना',
@@ -33,14 +41,6 @@ export const CATEGORIES: Category[] = [
     icon: 'Soup',
     image: '/products/basmati-gold.webp',
     description: 'Basmati Gold, Kala Namak, Basmati Kitchen King, Basmati, Daftari & Sriram Rice',
-  },
-  {
-    id: 'oils',
-    name: 'Edible Oils',
-    hindiName: 'खाद्य तेल',
-    icon: 'Droplets',
-    image: '/products/yellow-mustard-oil.webp',
-    description: 'Til Oil, Alsi Oil, Groundnut Oil, Yellow Mustard Oil & Kali Mustard Oil',
   },
   {
     id: 'atta',
