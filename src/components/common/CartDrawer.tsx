@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useStore } from '../../context/StoreContext';
+import { fetchBestEligibleCoupon, type BestEligibleCoupon } from '../../services/delivery';
+import { celebrateCoupon } from '../../utils/couponCelebration';
 import { 
   X, 
   ShoppingBag, 
@@ -31,12 +33,35 @@ export const CartDrawer: React.FC = () => {
     removeCoupon,
     coupons,
     profile,
+    userId,
     setIsCheckoutOpen,
     proceedToCheckout
   } = useStore();
 
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');
+  const items = useMemo(() => cart.map(item => ({ variant_id: item.variantId, quantity: item.quantity })), [cart]);
+  const requestKey = JSON.stringify([userId, items, appliedCoupon?.code ?? null]);
+  const [selection, setSelection] = useState<{ key: string; value: BestEligibleCoupon | null; error: string } | null>(null);
+  const [retry, setRetry] = useState(0);
+  const currentSelection = userId && selection?.key === requestKey ? selection : null;
+  const bestCoupon = currentSelection?.value;
+  const checkingCoupon = Boolean(userId && cart.length && !currentSelection);
+
+  useEffect(() => {
+    if (!isCartOpen || !userId || !items.length) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      fetchBestEligibleCoupon(items, appliedCoupon?.code).then(value => {
+        if (cancelled) return;
+        setSelection({ key: requestKey, value, error: '' });
+        if (value.coupon_code && value.coupon_discount_paise > 0) celebrateCoupon(userId, value.coupon_code);
+      }).catch(error => {
+        if (!cancelled) setSelection({ key: requestKey, value: null, error: error instanceof Error ? error.message : 'Could not check coupons' });
+      });
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [isCartOpen, userId, items, appliedCoupon?.code, requestKey, retry]);
 
   // Lock background scrolling when cart drawer is open
   useEffect(() => {
@@ -60,15 +85,7 @@ export const CartDrawer: React.FC = () => {
   const handlingFee = settings.handlingFee;
 
   // Coupon discount
-  let couponDiscount = 0;
-  if (appliedCoupon) {
-    if (appliedCoupon.discountType === 'flat') {
-      couponDiscount = appliedCoupon.discountValue;
-    } else {
-      const perc = (cartTotal * appliedCoupon.discountValue) / 100;
-      couponDiscount = appliedCoupon.maxDiscount ? Math.min(perc, appliedCoupon.maxDiscount) : perc;
-    }
-  }
+  const couponDiscount = (bestCoupon?.coupon_discount_paise ?? 0) / 100;
 
   const finalPayable = Math.max(0, cartTotal + deliveryFee + handlingFee - couponDiscount);
   const totalSavingsWithCoupon = cartSavings + couponDiscount + (cartTotal >= settings.freeDeliveryThreshold ? settings.deliveryFee : 0);
@@ -234,15 +251,22 @@ export const CartDrawer: React.FC = () => {
                 {/* Coupons Section */}
                 <div className="pt-1">
                   <span className="text-xs font-bold text-brand-dark block mb-2">Offers & Coupons</span>
+                  <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-brand-green/25 bg-emerald-50 p-3 text-xs text-brand-green">
+                    {!userId ? 'Sign in to automatically apply your best eligible coupon.' : checkingCoupon ? 'Finding your best eligible coupon…' : currentSelection?.error ? (
+                      <><span className="text-red-700">Could not check coupons: {currentSelection.error}</span> <button className="font-bold underline" onClick={() => { setSelection(null); setRetry(n => n + 1); }}>Retry</button></>
+                    ) : bestCoupon?.coupon_code ? (
+                      <><strong className="block">🎉 Best coupon applied · {bestCoupon.coupon_code}</strong><span>You save ₹{couponDiscount.toLocaleString('en-IN', { maximumFractionDigits: 2 })} automatically</span></>
+                    ) : 'No coupon is eligible for this cart right now. We’ll check again when your cart changes.'}
+                  </div>
                   
                   {appliedCoupon ? (
                     <div className="p-3 bg-emerald-50 border border-brand-green rounded-xl flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <Tag className="w-4 h-4 text-brand-green shrink-0" />
                         <div className="min-w-0">
-                          <p className="text-xs font-black text-brand-green truncate">Code: {appliedCoupon.code}</p>
+                          <p className="text-xs font-black text-brand-green truncate">Entered code: {appliedCoupon.code}</p>
                           <p className="text-[11px] text-emerald-800 truncate">
-                            {appliedCoupon.description} (Saved ₹{couponDiscount})
+                            The best eligible discount is selected automatically.
                           </p>
                         </div>
                       </div>

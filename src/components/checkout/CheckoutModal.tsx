@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { blankCustomer, useAccount } from '../../context/AccountContext';
 import { CustomerDetails } from '../../types';
@@ -12,6 +12,7 @@ import {
   Clock
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { celebrateCoupon, resetCouponCelebration } from '../../utils/couponCelebration';
 import { SignInPanel } from '../common/SignInModal';
 import { toRupees, newKey } from '../../services/store';
 import { fetchBestCouponDeliveryQuote, type ServerDeliveryQuote } from '../../services/delivery';
@@ -61,7 +62,6 @@ export const CheckoutModal: React.FC = () => {
   });
   const [pinConfirmed, setPinConfirmed] = useState(false);
   const [quote, setQuote] = useState<ServerDeliveryQuote | null>(null);
-  const celebratedCoupon = useRef<string | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
@@ -101,19 +101,14 @@ export const CheckoutModal: React.FC = () => {
       .then((q) => {
         if (cancelled) return;
         setQuote(q);
-        if (q.coupon_code && q.coupon_discount_paise > 0 && celebratedCoupon.current !== q.coupon_code) {
-          celebratedCoupon.current = q.coupon_code;
-          try {
-            confetti({ particleCount: 65, spread: 75, origin: { y: 0.65 }, zIndex: 200,
-              colors: ['#0C831F', '#F8CB46', '#FFD700'], disableForReducedMotion: true });
-          } catch { /* Checkout remains usable without canvas. */ }
-        }
+        if (userId && q.coupon_code && q.coupon_discount_paise > 0) celebrateCoupon(userId, q.coupon_code);
       })
       .catch((e) => { if (!cancelled) { setQuote(null); setQuoteError(e.message); } })
       .finally(() => { if (!cancelled) setIsQuoting(false); });
     return () => { cancelled = true; };
   }, [
     isCheckoutOpen,
+    userId,
     step,
     items,
     appliedCoupon?.code,
@@ -181,7 +176,7 @@ export const CheckoutModal: React.FC = () => {
   };
 
   const finishPaid = (orderNumber: string) => {
-    celebratedCoupon.current = null;
+    resetCouponCelebration();
     try {
       confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ['#0C831F', '#F8CB46', '#086518', '#FFD700'] });
     } catch {
