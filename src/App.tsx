@@ -1,4 +1,6 @@
 import React from 'react';
+import { AccountProvider } from './context/AccountContext';
+import { AccountModal } from './components/common/AccountModal';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Header } from './components/common/Header';
 import { ProductLoadingAnimation } from './components/common/ProductLoadingAnimation';
@@ -47,7 +49,7 @@ const PreviewBanner: React.FC = () => {
 };
 
 const MainApp: React.FC = () => {
-  const { activeView, catalogueStatus, catalogueError, refreshCatalogue, products, isCatalogueRefreshing } = useStore();
+  const { activeView, catalogueStatus, catalogueError, refreshCatalogue, products, isCatalogueRefreshing, userId } = useStore();
 
   const isTableMissingError =
     catalogueError &&
@@ -135,9 +137,10 @@ const MainApp: React.FC = () => {
       <CartDrawer />
       <LocationModal />
       <ProductDetailModal />
-      <CheckoutModal />
+      <CheckoutModal key={userId??'guest'} />
       <OrderTrackingModal />
       <SignInModal />
+      <AccountModal />
     </div>
   );
 };
@@ -146,7 +149,7 @@ export function App() {
   return (
     <StoreProvider>
       {!isBackendConfigured && <PreviewBanner />}
-      <MainApp />
+      <AccountProvider><MainApp /></AccountProvider>
     </StoreProvider>
   );
 }

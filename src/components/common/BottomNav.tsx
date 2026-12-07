@@ -1,8 +1,10 @@
 import React from 'react';
 import { useStore } from '../../context/StoreContext';
+import { useAccount } from '../../context/AccountContext';
 import { Home, Search, Clock, ShieldCheck } from 'lucide-react';
 
 export const BottomNav: React.FC = () => {
+  const account = useAccount();
   const { 
     activeView, 
     setActiveView, 
@@ -11,9 +13,7 @@ export const BottomNav: React.FC = () => {
     orders,
     setTrackingOrderId,
     userId,
-    isStaff,
     setIsSignInOpen,
-    signOut,
     showToast
   } = useStore();
 
@@ -77,16 +77,15 @@ export const BottomNav: React.FC = () => {
       {/* Admin */}
       <button
         onClick={() => {
-          if (isStaff) setActiveView(activeView === 'admin' ? 'store' : 'admin');
-          else if (!userId) setIsSignInOpen(true);
-          else if (confirm('Sign out?')) signOut();
+          if (!userId) setIsSignInOpen(true);
+          else account.setOpen(true);
         }}
         className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition-colors ${
           activeView === 'admin' ? 'text-brand-green font-bold' : 'text-brand-muted font-medium'
         }`}
       >
         <ShieldCheck className="w-5 h-5" />
-        <span className="text-[10px]">{isStaff ? 'Admin' : userId ? 'Account' : 'Sign in'}</span>
+        <span className="text-[10px]">{userId ? 'Account' : 'Sign in'}</span>
       </button>
     </nav>
   );

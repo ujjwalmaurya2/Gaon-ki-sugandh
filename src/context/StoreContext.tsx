@@ -203,7 +203,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [deliverySettings, setDeliverySettings] = useState<DeliverySettings>(DEFAULT_DELIVERY_SETTINGS);
   const [deliveryLocation, setDeliveryLocation] = useState<{ address: string; pincode: string }>(() => {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCATION) || '') ;
+      const preference = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCATION) || '');
+      return { address: '', pincode: typeof preference.pincode === 'string' ? preference.pincode : '' };
     } catch {
       return { address: '', pincode: '' };
     }
@@ -780,7 +781,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try { localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart)); } catch { /* Keep the in-memory cart usable when storage is full. */ }
   }, [cart]);
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEYS.LOCATION, JSON.stringify(deliveryLocation)); } catch { /* Optional preference. */ }
+    try { localStorage.setItem(STORAGE_KEYS.LOCATION, JSON.stringify({ address: '', pincode: deliveryLocation.pincode })); } catch { /* Optional preference. */ }
   }, [deliveryLocation]);
 
   // ---------------------------------------------------------------------------

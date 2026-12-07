@@ -13,8 +13,10 @@ import { MobileCategoryScroll } from '../store/CategoryScroll';
 import { BRAND_CONTACT, BRAND_SLOGANS } from '../../data/brandInfo';
 import { useScrollHeader } from './useScrollHeader';
 import './Header.css';
+import { useAccount } from '../../context/AccountContext';
 
 export const Header: React.FC = () => {
+  const account = useAccount();
   const { 
     settings, 
     cartCount, 
@@ -31,7 +33,6 @@ export const Header: React.FC = () => {
     userId,
     isStaff,
     setIsSignInOpen,
-    signOut,
     isCartOpen,
     isSignInOpen,
     isLocationModalOpen,
@@ -66,10 +67,10 @@ export const Header: React.FC = () => {
           </button>
         ) : (
           <button
-            onClick={() => (userId ? signOut() : setIsSignInOpen(true))}
+            onClick={() => (userId ? account.setOpen(true) : setIsSignInOpen(true))}
             className="text-[10px] sm:text-[11px] font-bold text-brand-greenDark hover:text-black flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-full border border-brand-green/30 transition-all shrink-0"
           >
-            {userId ? 'Sign out' : 'Sign in'}
+            {userId ? 'Account' : 'Sign in'}
           </button>
         )}
       </div>
@@ -107,11 +108,11 @@ export const Header: React.FC = () => {
 
           {/* Delivery Location & Time Pill */}
           <div 
-            onClick={() => setIsLocationModalOpen(true)}
+            onClick={() => userId ? account.setOpen(true) : setIsLocationModalOpen(true)}
             className="flex items-center gap-2 pl-2 sm:pl-4 border-l border-brand-border cursor-pointer hover:opacity-85 transition-opacity"
             title="Click to change location or PIN code"
           >
-            <div className="hidden xs:flex flex-col">
+            <div className="hidden sm:flex flex-col">
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-brand-green flex items-center gap-0.5">
                   <Clock className="w-3 h-3 text-brand-green animate-pulse" />
@@ -120,7 +121,7 @@ export const Header: React.FC = () => {
               </div>
               <div className="flex items-center gap-1 text-xs font-bold text-brand-dark max-w-[130px] sm:max-w-[200px] truncate">
                 <MapPin className="w-3.5 h-3.5 text-brand-muted shrink-0" />
-                <span className="truncate">{deliveryLocation.address || BRAND_CONTACT.shortLocation}</span>
+                <span className="truncate max-w-[100px] sm:max-w-[200px]">{deliveryLocation.address || 'Choose address'}</span>
                 <ChevronDown className="w-3 h-3 text-brand-muted shrink-0" />
               </div>
             </div>
@@ -134,6 +135,7 @@ export const Header: React.FC = () => {
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {userId && isStaff && <button type="button" onClick={() => account.setOpen(true)} className="hidden sm:inline-flex text-xs font-bold text-brand-green px-3 py-2 border rounded-xl">Account</button>}
           {activeView === 'store' && (
             <nav aria-label="Quick section links" className="hidden xl:flex items-center gap-1 mr-1">
               <button
@@ -223,6 +225,9 @@ export const Header: React.FC = () => {
       </div>
 
       {/* Mobile search slides away with branding; categories are outside this layer. */}
+      <button type="button" onClick={() => userId ? account.setOpen(true) : setIsLocationModalOpen(true)} className="sm:hidden flex items-center gap-1 px-3 pb-1 text-[11px] text-brand-green font-bold max-w-full">
+        <MapPin className="w-3 h-3 shrink-0"/><span className="truncate">Deliver to: {deliveryLocation.address || 'Choose address'}</span><ChevronDown className="w-3 h-3 shrink-0"/>
+      </button>
       <div className="md:hidden px-3 pb-1.5 pt-0.5">
         <ProductSearchInput value={searchQuery} onChange={setSearchQuery} compact />
       </div>

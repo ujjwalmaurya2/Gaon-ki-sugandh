@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../context/StoreContext';
+import { blankCustomer, useAccount } from '../../context/AccountContext';
 import { CustomerDetails } from '../../types';
 import {
   X,
@@ -24,6 +25,8 @@ const STEPS = 3;
 const rupee = (paise: number) => `₹${toRupees(paise).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 export const CheckoutModal: React.FC = () => {
+  const account = useAccount();
+  const [savingDetails, setSavingDetails] = useState(false);
   const {
     isCheckoutOpen,
     setIsCheckoutOpen,
@@ -39,7 +42,6 @@ export const CheckoutModal: React.FC = () => {
     removeCoupon,
     userId,
     isOwner,
-    profile,
     refreshOrders,
     refreshCatalogue,
   } = useStore();
@@ -76,15 +78,9 @@ export const CheckoutModal: React.FC = () => {
   const idempotencyKey = attempt?.fp === fingerprint ? attempt.key : null;
 
   useEffect(() => {
-    if (profile) {
-      setCustomer((c) => ({
-        ...c,
-        name: c.name || profile.full_name || '',
-        phone: c.phone || profile.phone || '',
-        email: c.email || profile.email || '',
-      }));
-    }
-  }, [profile]);
+    if (!userId) { setCustomer({...blankCustomer}); setStep(1); setAttempt(null); setQuote(null); return; }
+    if (isCheckoutOpen) { setCustomer(account.customer); setQuote(null); setPinConfirmed(account.customer.lat != null && account.customer.lng != null); }
+  }, [userId, isCheckoutOpen, account.data]);
 
   // Server-calculated price + road-distance delivery breakdown for the review step.
   useEffect(() => {
@@ -161,9 +157,15 @@ export const CheckoutModal: React.FC = () => {
     return true;
   };
 
-  const handleNext = () => {
-    if (step === 1 && validateStep1()) setStep(2);
-    else if (step === 2 && validateStep2()) setStep(3);
+  const handleNext = async () => {
+    if (savingDetails || account.loading) return;
+    const next = step === 1 && validateStep1() ? 2 : step === 2 && validateStep2() ? 3 : null;
+    if (!next) return;
+    setSavingDetails(true);
+    try { await account.save(customer, next === 3, account.selected?.id); }
+    catch (e) { showToast(`Details were not saved to your account: ${(e as Error).message}`, 'warning'); }
+    finally { setSavingDetails(false); }
+    setStep(next);
   };
 
   const finishPaid = (orderNumber: string) => {
@@ -304,6 +306,7 @@ export const CheckoutModal: React.FC = () => {
           )}
 
           {/* STEP 1: Sign in + contact */}
+          {userId && <button disabled={isPaying || savingDetails} onClick={() => account.setOpen(true)} className="w-full border border-brand-green/30 bg-emerald-50 rounded-xl p-3 text-left text-xs font-bold text-brand-green">Saved addresses · Choose / add / edit</button>}
           {step === 1 && !supabase && (
             <div className="p-5 bg-gray-50 rounded-2xl border border-gray-200 text-center space-y-3">
               <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-800 mx-auto flex items-center justify-center">
@@ -398,6 +401,7 @@ export const CheckoutModal: React.FC = () => {
 
               <div className="p-3 bg-brand-bg rounded-xl border border-brand-border text-xs">
                 <span className="font-black text-brand-dark block mb-1">Delivering to:</span>
+                <button disabled={isPaying} onClick={() => { setQuote(null); setStep(2); }} className="float-right text-brand-green font-bold underline">Change / edit address</button>
                 <p className="text-brand-dark font-medium">{customer.name} • +91 {customer.phone}</p>
                 <p className="text-brand-muted">
                   {[customer.addressLine1, customer.addressLine2, customer.landmark, customer.city, customer.state].filter(Boolean).join(', ')} ({customer.pincode})
@@ -541,7 +545,7 @@ export const CheckoutModal: React.FC = () => {
             <button
               type="button"
               onClick={handleNext}
-              disabled={step === 1 && (!supabase || !userId)}
+              disabled={savingDetails || account.loading || (step === 1 && (!supabase || !userId))}
               className="px-6 py-2.5 bg-brand-green hover:bg-brand-greenDark text-white text-xs font-black rounded-xl shadow-blinkit flex items-center gap-1.5 transition-all disabled:opacity-50"
             >
               <span>{step === 1 && !supabase ? 'Connect Backend to Order' : 'Continue'}</span>
