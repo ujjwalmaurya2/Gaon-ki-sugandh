@@ -73,6 +73,7 @@ function mapDeliverySettingsRow(row: any): DeliverySettings {
   return {
     distancePricingEnabled: Boolean(row.distance_pricing_enabled),
     codEnabled: Boolean(row.cod_enabled),
+    ownerDemoPaymentEnabled: Boolean(row.owner_demo_payment_enabled),
     storeLat: row.store_lat != null ? Number(row.store_lat) : null,
     storeLng: row.store_lng != null ? Number(row.store_lng) : null,
     storeLocationLabel: row.store_location_label ?? DEFAULT_DELIVERY_SETTINGS.storeLocationLabel,
@@ -105,6 +106,7 @@ export async function saveDeliverySettings(next: DeliverySettings): Promise<Deli
   const payload = {
     distance_pricing_enabled: next.distancePricingEnabled,
     cod_enabled: Boolean(next.codEnabled),
+    owner_demo_payment_enabled: Boolean(next.ownerDemoPaymentEnabled),
     store_lat: next.storeLat,
     store_lng: next.storeLng,
     store_location_label: next.storeLocationLabel.trim() || null,

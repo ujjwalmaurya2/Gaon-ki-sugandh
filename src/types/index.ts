@@ -160,6 +160,7 @@ export interface DeliverySlab {
 export interface DeliverySettings {
   distancePricingEnabled: boolean;
   codEnabled?: boolean;
+  ownerDemoPaymentEnabled?: boolean;
   storeLat: number | null;
   storeLng: number | null;
   storeLocationLabel: string;

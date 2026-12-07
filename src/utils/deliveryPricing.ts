@@ -3,6 +3,7 @@ import type { DeliveryFeeBreakdown, DeliverySettings, DistanceRoundingMode } fro
 export const DEFAULT_DELIVERY_SETTINGS: DeliverySettings = {
   distancePricingEnabled: false,
   codEnabled: false,
+  ownerDemoPaymentEnabled: false,
   storeLat: 25.453,
   storeLng: 81.835,
   storeLocationLabel: '7/7, Lohia Marg, Near Auto Sales Chauraha, Civil Lines, Prayagraj',

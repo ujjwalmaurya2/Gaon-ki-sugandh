@@ -201,14 +201,14 @@ export async function invoke<T>(fn: string, body: Record<string, unknown>): Prom
 
 export interface CheckoutSession {
   order_id: string; order_number: string; status: string; payment_status: string;
-  payment_method?: 'razorpay' | 'cod'; total_paise: number;
+  payment_method?: 'razorpay' | 'cod' | 'owner_demo'; total_paise: number;
   razorpay_order_id: string | null; key_id: string; mode: 'test' | 'live';
   prefill: { name?: string; email?: string; contact?: string };
 }
 export const startCheckout = (body: {
   items: { variant_id: string; quantity: number }[]; contact: { name: string; phone: string; email?: string };
   address: Record<string, string | number | undefined>; coupon_code?: string | null; note?: string; idempotency_key: string;
-  payment_method?: 'razorpay' | 'cod';
+  payment_method?: 'razorpay' | 'cod' | 'owner_demo';
 }) => invoke<CheckoutSession>('checkout', body);
 
 export interface RazorpayResult { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }

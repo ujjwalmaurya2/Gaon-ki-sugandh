@@ -40,12 +40,12 @@ function makeDeps(over: Partial<Deps> = {}, envOver: Record<string, string | und
           error: null,
         };
       }
-      if (fn === 'create_online_order' || fn === 'create_cod_online_order') {
+      if (fn === 'create_online_order' || fn === 'create_cod_online_order' || fn === 'create_owner_demo_order') {
         return {
           data: {
             order_id: 'o-1',
             order_number: 'GKS-10002',
-            status: fn === 'create_cod_online_order' ? 'confirmed' : 'pending_payment',
+            status: fn === 'create_online_order' ? 'pending_payment' : 'confirmed',
             payment_status: 'pending',
             total_paise: 56000,
             razorpay_order_id: null,
@@ -231,4 +231,28 @@ test('checkout payment_method=cod uses create_cod_online_order and skips Razorpa
   assert.equal(body.payment_method, 'cod');
   assert.equal(body.status, 'confirmed');
   assert.ok(calls.some((c) => c.fn === 'create_cod_online_order'));
+});
+
+test('checkout payment_method=owner_demo uses create_owner_demo_order, allows localhost CORS, and skips Razorpay', async () => {
+  const { deps, calls } = makeDeps({
+    resolveRoute: async () => ({ distanceMeters: 2900, durationSeconds: 360, provider: 'osrm' }),
+  });
+  const req = new Request('http://x/checkout', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer good-token', Origin: 'http://localhost:5174' },
+    body: JSON.stringify({
+      items: [{ variant_id: 'v1', quantity: 1 }],
+      contact: { name: 'Owner', phone: '9876543210' },
+      address: { line1: '1', city: 'Prayagraj', state: 'UP', pincode: '211001', lat: 25.47, lng: 81.86, location_source: 'gps' },
+      payment_method: 'owner_demo',
+      idempotency_key: 'owner-demo-key-1',
+    }),
+  });
+  const res = await handleCheckout(req, deps);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('access-control-allow-origin'), 'http://localhost:5174');
+  const body = await res.json();
+  assert.equal(body.payment_method, 'owner_demo');
+  assert.equal(body.status, 'confirmed');
+  assert.ok(calls.some((c) => c.fn === 'create_owner_demo_order'));
 });

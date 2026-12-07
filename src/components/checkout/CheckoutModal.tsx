@@ -38,6 +38,7 @@ export const CheckoutModal: React.FC = () => {
     clearCart,
     removeCoupon,
     userId,
+    isOwner,
     profile,
     refreshOrders,
     refreshCatalogue,
@@ -62,8 +63,9 @@ export const CheckoutModal: React.FC = () => {
   const [isQuoting, setIsQuoting] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
   const [payMessage, setPayMessage] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>('razorpay');
-  const activePaymentMethod = deliverySettings.codEnabled ? paymentMethod : 'razorpay';
+  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'owner_demo'>('razorpay');
+  const canUseOwnerDemo = isOwner && Boolean(deliverySettings.ownerDemoPaymentEnabled);
+  const activePaymentMethod = canUseOwnerDemo ? paymentMethod : 'razorpay';
 
   const items = useMemo(() => cart.map((c) => ({ variant_id: c.variantId, quantity: c.quantity })), [cart]);
 
@@ -198,8 +200,13 @@ export const CheckoutModal: React.FC = () => {
         idempotency_key: key,
         payment_method: activePaymentMethod,
       });
-      if (session.payment_method === 'cod' || session.status === 'confirmed') {
-        showToast(`Order #${session.order_number} confirmed (Pay on Delivery)!`, 'success');
+      if (session.payment_method === 'owner_demo' || session.payment_method === 'cod' || session.status === 'confirmed') {
+        showToast(
+          session.payment_method === 'owner_demo'
+            ? `Owner Demo Order #${session.order_number} confirmed!`
+            : `Order #${session.order_number} confirmed!`,
+          'success',
+        );
         finishPaid(session.order_number);
         return;
       }
@@ -469,11 +476,16 @@ export const CheckoutModal: React.FC = () => {
                 </div>
               )}
 
-              {deliverySettings.codEnabled && (
+              {canUseOwnerDemo && (
                 <div className="space-y-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-brand-dark block">
-                    Payment Method
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-brand-dark">
+                      Owner Payment Options
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9px] font-black uppercase">
+                      Owner Only
+                    </span>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <button
                       type="button"
@@ -485,19 +497,19 @@ export const CheckoutModal: React.FC = () => {
                       }`}
                     >
                       <div className="font-black text-brand-dark">Pay Online (Razorpay)</div>
-                      <div className="text-[10px] text-brand-muted">UPI, Cards, Netbanking</div>
+                      <div className="text-[10px] text-brand-muted">Normal customer flow</div>
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPaymentMethod('cod')}
+                      onClick={() => setPaymentMethod('owner_demo')}
                       className={`p-3 rounded-xl border text-left transition-all ${
-                        activePaymentMethod === 'cod'
+                        activePaymentMethod === 'owner_demo'
                           ? 'border-amber-600 bg-amber-50 ring-1 ring-amber-600'
                           : 'border-brand-border bg-white hover:bg-brand-bg'
                       }`}
                     >
-                      <div className="font-black text-amber-950">Pay on Delivery (Cash / Demo)</div>
-                      <div className="text-[10px] text-amber-800">Confirm now without online payment</div>
+                      <div className="font-black text-amber-950">Demo Payment (Owner Test)</div>
+                      <div className="text-[10px] text-amber-800">Test GPS &amp; Admin orders without paying</div>
                     </button>
                   </div>
                 </div>
@@ -506,8 +518,8 @@ export const CheckoutModal: React.FC = () => {
               <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700" />
                 <span>
-                  {activePaymentMethod === 'cod'
-                    ? 'Order will be confirmed immediately with your GPS location & distance breakdown. Collect payment at delivery.'
+                  {activePaymentMethod === 'owner_demo'
+                    ? 'Owner Demo Mode: order will confirm with verified GPS coordinates & distance breakdown without charging Razorpay. Only visible to Owner.'
                     : 'Pay securely with UPI, cards, net banking or wallets via Razorpay. Your order is confirmed only after the payment is verified.'}
                 </span>
               </div>
@@ -549,8 +561,8 @@ export const CheckoutModal: React.FC = () => {
               ) : (
                 <>
                   <span>
-                    {activePaymentMethod === 'cod'
-                      ? `Confirm Order (${quote ? rupee(quote.total_paise) : ''}) • COD`
+                    {activePaymentMethod === 'owner_demo'
+                      ? `Place Demo Order (${quote ? rupee(quote.total_paise) : ''})`
                       : `Pay ${quote ? rupee(quote.total_paise) : ''} securely`}
                   </span>
                   <ShieldCheck className="w-4 h-4 text-brand-yellow" />

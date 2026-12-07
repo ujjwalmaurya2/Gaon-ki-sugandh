@@ -189,24 +189,24 @@ export const DeliverySettingsPanel: React.FC = () => {
 
         <label
           className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border font-bold ${
-            form.codEnabled
+            form.ownerDemoPaymentEnabled
               ? 'bg-amber-50 border-amber-300 text-amber-950'
               : 'bg-brand-bg border-brand-border text-brand-dark'
           }`}
         >
           <div>
             <span>
-              Cash on Delivery / Pay Later (Demo):{' '}
-              {form.codEnabled ? 'ENABLED' : 'DISABLED'}
+              Owner-Only Demo Payment:{' '}
+              {form.ownerDemoPaymentEnabled ? 'ON (Owner Test Mode)' : 'OFF'}
             </span>
             <span className="block text-[10px] font-medium text-brand-muted mt-0.5">
-              Lets customers confirm orders without online payment (great for GPS testing; toggle off anytime).
+              Visible &amp; allowed ONLY for the Store Owner account. Regular customers always use normal Razorpay checkout.
             </span>
           </div>
           <input
             type="checkbox"
-            checked={Boolean(form.codEnabled)}
-            onChange={(e) => setForm((prev) => ({ ...prev, codEnabled: e.target.checked }))}
+            checked={Boolean(form.ownerDemoPaymentEnabled)}
+            onChange={(e) => setForm((prev) => ({ ...prev, ownerDemoPaymentEnabled: e.target.checked }))}
             className="w-5 h-5 accent-amber-600"
           />
         </label>

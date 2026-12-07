@@ -35,6 +35,7 @@ async function setup() {
       'business_workflows',
       'gps_distance_delivery',
       'cod_demo_orders',
+      'owner_demo_payment',
     ]) {
       const file = fs.readdirSync('supabase/migrations').find((f) => f.endsWith(`_${suffix}.sql`));
       await db.exec(sql(`supabase/migrations/${file}`));
@@ -224,6 +225,79 @@ test('distance pricing, authorization, coordinate privacy RLS, and failed_delive
     assert.equal(codRow.delivery_lat, 25.48);
     assert.equal(codRow.delivery_lng, 81.87);
     assert.equal(codRow.delivery_distance_m, 4100);
+
+    // 6. Owner-only Demo Payment: rejected for customer/staff, rejected when OFF, allowed ONLY for Owner when ON
+    await db.exec('reset role');
+    await assert.rejects(
+      db.query(`select public.create_owner_demo_order($1,$2,$3,$4,null,null,'demo-cust-1',$5)`, [
+        custA,
+        items1,
+        JSON.stringify({ name: 'Asha', phone: '9876543210' }),
+        JSON.stringify({ line1: '7/7 Lohia Marg', city: 'Prayagraj', state: 'UP', pincode: '211001' }),
+        JSON.stringify({ lat: 25.49, lng: 81.88, distance_m: 4200, route_provider: 'osrm', location_source: 'gps' }),
+      ]),
+      /Owner accounts only/,
+    );
+    await assert.rejects(
+      db.query(`select public.create_owner_demo_order($1,$2,$3,$4,null,null,'demo-staff-1',$5)`, [
+        staff,
+        items1,
+        JSON.stringify({ name: 'Staff', phone: '9876543210' }),
+        JSON.stringify({ line1: '7/7 Lohia Marg', city: 'Prayagraj', state: 'UP', pincode: '211001' }),
+        JSON.stringify({ lat: 25.49, lng: 81.88, distance_m: 4200, route_provider: 'osrm', location_source: 'gps' }),
+      ]),
+      /Owner accounts only/,
+    );
+    await assert.rejects(
+      db.query(`select public.create_owner_demo_order($1,$2,$3,$4,null,null,'demo-owner-off',$5)`, [
+        owner,
+        items1,
+        JSON.stringify({ name: 'Owner', phone: '9876543210' }),
+        JSON.stringify({ line1: '7/7 Lohia Marg', city: 'Prayagraj', state: 'UP', pincode: '211001' }),
+        JSON.stringify({ lat: 25.49, lng: 81.88, distance_m: 4200, route_provider: 'osrm', location_source: 'gps' }),
+      ]),
+      /currently turned OFF/,
+    );
+
+    await login(db, owner);
+    await db.query(`select public.update_delivery_settings($1)`, [
+      JSON.stringify({
+        distance_pricing_enabled: true,
+        cod_enabled: false,
+        owner_demo_payment_enabled: true,
+        store_lat: 25.453,
+        store_lng: 81.835,
+        store_location_label: 'Civil Lines Dispatch',
+        pricing_mode: 'per_km',
+        base_fee_paise: 2000,
+        per_km_rate_paise: 1000,
+        min_fee_paise: 4000,
+        free_delivery_threshold_paise: 100000,
+        max_delivery_distance_m: 10000,
+        distance_rounding: 'ceil_1km',
+        slabs: [],
+      }),
+    ]);
+
+    await db.exec('reset role');
+    const ownerDemo = (
+      await db.query(`select public.create_owner_demo_order($1,$2,$3,$4,null,'Owner GPS test','demo-owner-on-1',$5) as r`, [
+        owner,
+        items1,
+        JSON.stringify({ name: 'Owner Test', phone: '9876543210' }),
+        JSON.stringify({ line1: '7/7 Lohia Marg', city: 'Prayagraj', state: 'UP', pincode: '211001' }),
+        JSON.stringify({ lat: 25.495, lng: 81.885, distance_m: 4500, route_provider: 'osrm', location_source: 'gps' }),
+      ])
+    ).rows[0].r;
+    assert.equal(ownerDemo.status, 'confirmed');
+
+    await login(db, owner);
+    const adminAfterDemo = (await db.query(`select public.admin_delivery_orders() as r`)).rows[0].r;
+    const demoRow = adminAfterDemo.find((x) => x.order_number === ownerDemo.order_number);
+    assert.ok(demoRow);
+    assert.equal(demoRow.delivery_lat, 25.495);
+    assert.equal(demoRow.delivery_lng, 81.885);
+    assert.equal(demoRow.delivery_distance_m, 4500);
   } finally {
     await db.close();
   }

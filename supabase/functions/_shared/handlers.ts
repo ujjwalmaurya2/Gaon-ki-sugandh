@@ -25,8 +25,9 @@ const MAX_BODY = 32 * 1024;
 export function corsHeaders(req: Request, env: Deps['env']): Record<string, string> {
   const allowed = (env('APP_ORIGINS') ?? 'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173').split(',').map((s) => s.trim()).filter(Boolean);
   const origin = req.headers.get('Origin') ?? '';
+  const isLocalDev = /^https?:\/\/(localhost|127\.0\.0\.1):(5173|5174)$/.test(origin);
   return {
-    'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0],
+    'Access-Control-Allow-Origin': allowed.includes(origin) || isLocalDev ? origin : allowed[0],
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
@@ -232,7 +233,12 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
     return json(400, { error: 'items, contact, address and idempotency_key are required', code: 'BAD_REQUEST' }, cors);
   }
 
-  const paymentMethod = body?.payment_method === 'cod' ? 'cod' : 'razorpay';
+  const paymentMethod =
+    body?.payment_method === 'owner_demo'
+      ? 'owner_demo'
+      : body?.payment_method === 'cod'
+        ? 'cod'
+        : 'razorpay';
   let cfg: { keyId: string; keySecret: string; mode: 'test' | 'live' } | null = null;
   if (paymentMethod === 'razorpay') {
     const rzpCfg = razorpayConfig(deps.env);
@@ -268,7 +274,12 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
     }
   }
 
-  const rpcName = paymentMethod === 'cod' ? 'create_cod_online_order' : 'create_online_order';
+  const rpcName =
+    paymentMethod === 'owner_demo'
+      ? 'create_owner_demo_order'
+      : paymentMethod === 'cod'
+        ? 'create_cod_online_order'
+        : 'create_online_order';
   // Only variant ids and quantities are sent to the database; prices and delivery fees come from the server.
   const { data: order, error } = await deps.rpc(rpcName, {
     p_customer_id: userId,
@@ -283,13 +294,13 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
   if (error) return dbErrorResponse(error, cors);
 
   let view = order;
-  if (paymentMethod === 'cod') {
+  if (paymentMethod === 'owner_demo' || paymentMethod === 'cod') {
     return json(200, {
       order_id: view.order_id,
       order_number: view.order_number,
       status: view.status,
       payment_status: view.payment_status,
-      payment_method: 'cod',
+      payment_method: paymentMethod,
       total_paise: Number(view.total_paise),
       currency: 'INR',
       razorpay_order_id: null,
