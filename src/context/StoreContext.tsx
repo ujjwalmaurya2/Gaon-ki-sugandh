@@ -10,8 +10,11 @@ import {
   WhatsAppNotification,
   CategoryId,
   OfflineSale,
-  BumperOffer
+  BumperOffer,
+  DeliverySettings
 } from '../types';
+import { DEFAULT_DELIVERY_SETTINGS } from '../utils/deliveryPricing';
+import * as deliveryApi from '../services/delivery';
 import {
   parseNavFromQuery,
   serializeNavToQuery,
@@ -89,6 +92,8 @@ interface StoreContextType {
   // Settings
   settings: StoreSettings;
   updateSettings: (newSettings: Partial<StoreSettings>) => Promise<void>;
+  deliverySettings: DeliverySettings;
+  updateDeliverySettings: (next: DeliverySettings) => Promise<void>;
 
   // WhatsApp share messages (generated from real orders; sent manually via wa.me)
   notifications: WhatsAppNotification[];
@@ -193,6 +198,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [settings, setSettings] = useState<StoreSettings>(EMPTY_SETTINGS);
+  const [deliverySettings, setDeliverySettings] = useState<DeliverySettings>(DEFAULT_DELIVERY_SETTINGS);
   const [deliveryLocation, setDeliveryLocation] = useState<{ address: string; pincode: string }>(() => {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCATION) || '') ;
@@ -798,6 +804,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!supabase) {
       setAdminProducts(PREVIEW_PRODUCTS);
       setSettings(PREVIEW_SETTINGS);
+      setDeliverySettings(DEFAULT_DELIVERY_SETTINGS);
       setOffers(PREVIEW_OFFERS);
       setCoupons(PREVIEW_COUPONS);
       setCatalogueStatus('ready');
@@ -807,12 +814,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     setIsCatalogueRefreshing(true);
     try {
-      const [prods, sett, offs, coups] = await Promise.all([
-        store.fetchProducts(), store.fetchSettings(), store.fetchOffers(), store.fetchCoupons(),
+      const [prods, sett, delSett, offs, coups] = await Promise.all([
+        store.fetchProducts(), store.fetchSettings(), deliveryApi.fetchDeliverySettings(), store.fetchOffers(), store.fetchCoupons(),
       ]);
       setCatalogueStale(false);
       setAdminProducts(prods);
       setSettings(sett);
+      setDeliverySettings(delSett);
       setOffers(offs);
       setCoupons(coups);
       setCatalogueStatus('ready');
@@ -1157,6 +1165,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const updateSettings = async (newSettings: Partial<StoreSettings>) => {
     await run(() => store.saveSettings({ ...settings, ...newSettings }, settings), 'Store settings saved', [refreshCatalogue]);
   };
+  const updateDeliverySettings = async (next: DeliverySettings) => {
+    await run(() => deliveryApi.saveDeliverySettings(next), 'Delivery settings saved', [refreshCatalogue]);
+  };
 
   const isPincodeServiceable = (pincode: string) => settings.serviceablePincodes.includes(pincode.trim());
 
@@ -1171,7 +1182,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         orders, refreshOrders, updateOrderStatus, cancelOrder, getOrderById,
         inventoryLogs, refreshInventoryLog, adjustStock, setExactStock,
         coupons, appliedCoupon, applyCoupon, removeCoupon, addCoupon, toggleCouponActive,
-        settings, updateSettings, notifications,
+        settings, updateSettings, deliverySettings, updateDeliverySettings, notifications,
         deliveryLocation, setDeliveryLocation, isPincodeServiceable,
         userId, profile, isStaff, isOwner, isSignInOpen, setIsSignInOpen, signOut,
         navigateBack, offlineSales,

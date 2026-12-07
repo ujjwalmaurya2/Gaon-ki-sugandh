@@ -31,10 +31,17 @@ export const OrdersTab: React.FC = () => {
     'Preparing',
     'Ready for Dispatch',
     'Out for Delivery',
+    'Failed Delivery',
     'Delivered',
     'Cancelled',
     'Expired'
   ];
+
+  const allowedStatuses = (current: OrderStatus): OrderStatus[] => {
+    if (current === 'Out for Delivery') return ['Out for Delivery', 'Delivered', 'Failed Delivery'];
+    if (current === 'Failed Delivery') return ['Failed Delivery', 'Out for Delivery', 'Delivered'];
+    return fulfilment.includes(current) ? fulfilment.slice(fulfilment.indexOf(current)) : [current];
+  };
 
   // Filtering
   const filteredOrders = orders.filter((order) => {
@@ -172,21 +179,18 @@ export const OrdersTab: React.FC = () => {
                         <select
                           value={order.status}
                           onChange={(e) => updateOrderStatus(order.id, e.target.value as OrderStatus)}
-                          disabled={!fulfilment.includes(order.status) || order.status === 'Delivered'}
+                          disabled={(!fulfilment.includes(order.status) && order.status !== 'Failed Delivery') || order.status === 'Delivered'}
                           className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer outline-none transition-colors ${
                             order.status === 'Delivered'
                               ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                              : order.status === 'Cancelled'
-                              ? 'bg-red-50 border-red-300 text-red-700 cursor-not-allowed'
+                              : order.status === 'Cancelled' || order.status === 'Failed Delivery'
+                              ? 'bg-red-50 border-red-300 text-red-700'
                               : order.status === 'Out for Delivery'
                               ? 'bg-amber-50 border-amber-300 text-amber-900 font-black'
                               : 'bg-brand-bg border-brand-border text-brand-dark'
                           }`}
                         >
-                          {(fulfilment.includes(order.status)
-                            ? fulfilment.slice(fulfilment.indexOf(order.status))
-                            : [order.status]
-                          ).map((st) => (
+                          {allowedStatuses(order.status).map((st) => (
                             <option key={st} value={st}>{st}</option>
                           ))}
                         </select>

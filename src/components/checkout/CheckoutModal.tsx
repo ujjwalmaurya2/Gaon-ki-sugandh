@@ -12,7 +12,10 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { SignInPanel } from '../common/SignInModal';
-import { quoteOrder, toRupees, newKey, type Quote } from '../../services/store';
+import { toRupees, newKey } from '../../services/store';
+import { fetchServerDeliveryQuote, type ServerDeliveryQuote } from '../../services/delivery';
+import { formatDistanceKm } from '../../utils/deliveryPricing';
+import { CheckoutDeliverySection } from './CheckoutDeliverySection';
 import { startCheckout, payWithRazorpay, verifyPayment } from '../../services/orders';
 import { supabase } from '../../lib/supabase';
 import { ProductLoadingAnimation } from '../common/ProductLoadingAnimation';
@@ -27,6 +30,7 @@ export const CheckoutModal: React.FC = () => {
     cart,
     appliedCoupon,
     settings,
+    deliverySettings,
     deliveryLocation,
     isPincodeServiceable,
     showToast,
@@ -52,7 +56,8 @@ export const CheckoutModal: React.FC = () => {
     pincode: deliveryLocation.pincode,
     addressType: 'Home'
   });
-  const [quote, setQuote] = useState<Quote | null>(null);
+  const [pinConfirmed, setPinConfirmed] = useState(false);
+  const [quote, setQuote] = useState<ServerDeliveryQuote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
@@ -77,18 +82,35 @@ export const CheckoutModal: React.FC = () => {
     }
   }, [profile]);
 
-  // Server-calculated price breakdown for the review step.
+  // Server-calculated price + road-distance delivery breakdown for the review step.
   useEffect(() => {
     if (!isCheckoutOpen || step !== 3 || items.length === 0) return;
     let cancelled = false;
     setIsQuoting(true);
     setQuoteError(null);
-    quoteOrder(items, appliedCoupon?.code, customer.pincode)
+    fetchServerDeliveryQuote({
+      items,
+      couponCode: appliedCoupon?.code,
+      pincode: customer.pincode,
+      lat: customer.lat,
+      lng: customer.lng,
+      distancePricingEnabled: deliverySettings.distancePricingEnabled,
+    })
       .then((q) => { if (!cancelled) setQuote(q); })
       .catch((e) => { if (!cancelled) { setQuote(null); setQuoteError(e.message); } })
       .finally(() => { if (!cancelled) setIsQuoting(false); });
     return () => { cancelled = true; };
-  }, [isCheckoutOpen, step, items, appliedCoupon?.code, customer.pincode]);
+  }, [
+    isCheckoutOpen,
+    step,
+    items,
+    appliedCoupon?.code,
+    customer.pincode,
+    customer.lat,
+    customer.lng,
+    deliverySettings.distancePricingEnabled,
+    deliverySettings.pricingVersion,
+  ]);
 
   if (!isCheckoutOpen) return null;
 
@@ -121,9 +143,16 @@ export const CheckoutModal: React.FC = () => {
       showToast('Please enter a valid 6-digit PIN code', 'warning');
       return false;
     }
-    if (!isPincodeServiceable(customer.pincode)) {
+    if (!deliverySettings.distancePricingEnabled && !isPincodeServiceable(customer.pincode)) {
       showToast(`We do not deliver to PIN code ${customer.pincode} yet`, 'warning');
       return false;
+    }
+    if (deliverySettings.distancePricingEnabled && (customer.lat == null || customer.lng == null)) {
+      showToast('Please tap the map, use GPS, or click "Locate Address on Map" to set your delivery pin', 'warning');
+      return false;
+    }
+    if (customer.lat != null && customer.lng != null && !pinConfirmed) {
+      setPinConfirmed(true);
     }
     return true;
   };
@@ -161,6 +190,7 @@ export const CheckoutModal: React.FC = () => {
         address: {
           line1: customer.addressLine1, line2: customer.addressLine2, landmark: customer.landmark,
           city: customer.city, state: customer.state, pincode: customer.pincode, label: customer.addressType,
+          lat: customer.lat, lng: customer.lng, location_source: customer.locationSource ?? 'manual',
         },
         coupon_code: appliedCoupon?.code ?? null,
         idempotency_key: key,
@@ -319,91 +349,17 @@ export const CheckoutModal: React.FC = () => {
             </div>
           )}
 
-          {/* STEP 2: Address */}
+          {/* STEP 2: GPS Map Pin & Address */}
           {step === 2 && (
-            <div className="space-y-4">
-              <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
-                House / Flat No. & Building *
-                <input
-                  type="text"
-                  autoComplete="address-line1"
-                  value={customer.addressLine1}
-                  onChange={(e) => setCustomer({ ...customer, addressLine1: e.target.value })}
-                  className="mt-1 w-full px-3.5 py-2.5 border border-brand-border rounded-xl text-xs sm:text-sm font-medium outline-none focus:border-brand-green normal-case tracking-normal"
-                />
-              </label>
-
-              <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
-                Street / Area / Sector
-                <input
-                  type="text"
-                  autoComplete="address-line2"
-                  value={customer.addressLine2 || ''}
-                  onChange={(e) => setCustomer({ ...customer, addressLine2: e.target.value })}
-                  className="mt-1 w-full px-3.5 py-2.5 border border-brand-border rounded-xl text-xs sm:text-sm font-medium outline-none focus:border-brand-green normal-case tracking-normal"
-                />
-              </label>
-
-              <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
-                Landmark
-                <input
-                  type="text"
-                  value={customer.landmark || ''}
-                  onChange={(e) => setCustomer({ ...customer, landmark: e.target.value })}
-                  className="mt-1 w-full px-3.5 py-2.5 border border-brand-border rounded-xl text-xs sm:text-sm font-medium outline-none focus:border-brand-green normal-case tracking-normal"
-                />
-              </label>
-
-              <div className="grid grid-cols-3 gap-3">
-                <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
-                  City *
-                  <input
-                    type="text"
-                    autoComplete="address-level2"
-                    value={customer.city}
-                    onChange={(e) => setCustomer({ ...customer, city: e.target.value })}
-                    className="mt-1 w-full px-3 py-2 border border-brand-border rounded-xl text-xs sm:text-sm font-medium outline-none focus:border-brand-green normal-case tracking-normal"
-                  />
-                </label>
-                <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
-                  State *
-                  <input
-                    type="text"
-                    autoComplete="address-level1"
-                    value={customer.state}
-                    onChange={(e) => setCustomer({ ...customer, state: e.target.value })}
-                    className="mt-1 w-full px-3 py-2 border border-brand-border rounded-xl text-xs sm:text-sm font-medium outline-none focus:border-brand-green normal-case tracking-normal"
-                  />
-                </label>
-                <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
-                  PIN Code *
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    maxLength={6}
-                    value={customer.pincode}
-                    onChange={(e) => setCustomer({ ...customer, pincode: e.target.value.replace(/\D/g, '') })}
-                    className="mt-1 w-full px-3 py-2 border border-brand-border rounded-xl text-xs sm:text-sm font-bold tracking-wider outline-none focus:border-brand-green"
-                  />
-                </label>
-              </div>
-
-              {customer.pincode.length === 6 && (
-                <div className={`p-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-bold ${
-                  isPincodeServiceable(customer.pincode)
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-red-50 border-red-200 text-red-700'
-                }`}>
-                  {isPincodeServiceable(customer.pincode) ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-                  <span>
-                    {isPincodeServiceable(customer.pincode)
-                      ? `We deliver to ${customer.pincode}${settings.estimatedDeliveryTime ? ` • ${settings.estimatedDeliveryTime}` : ''}`
-                      : `Sorry, we do not deliver to ${customer.pincode} yet`}
-                  </span>
-                </div>
-              )}
-            </div>
+            <CheckoutDeliverySection
+              customer={customer}
+              onChange={setCustomer}
+              deliverySettings={deliverySettings}
+              pinConfirmed={pinConfirmed}
+              onConfirmPin={setPinConfirmed}
+              isPincodeServiceable={isPincodeServiceable}
+              estimatedDeliveryTime={settings.estimatedDeliveryTime}
+            />
           )}
 
           {/* STEP 3: Review (server-priced) and pay */}
@@ -457,9 +413,34 @@ export const CheckoutModal: React.FC = () => {
                     <span className="font-bold text-brand-dark">{rupee(quote.subtotal_paise)}</span>
                   </div>
                   <div className="flex justify-between text-brand-muted">
-                    <span>Delivery Charge</span>
+                    <span>
+                      Delivery Charge
+                      {quote.distance_m != null && (
+                        <span className="ml-1 text-[10px] font-bold text-brand-green">
+                          ({formatDistanceKm(quote.distance_m)} road)
+                        </span>
+                      )}
+                    </span>
                     <span>{quote.delivery_fee_paise === 0 ? <strong className="text-brand-green">FREE</strong> : rupee(quote.delivery_fee_paise)}</span>
                   </div>
+                  {quote.delivery_breakdown && (
+                    <div className="px-2.5 py-2 rounded-lg bg-[#FFF9EF] border border-[#EDE1CD] text-[10px] text-[#5C6056] space-y-0.5">
+                      <div className="flex justify-between font-semibold text-[#234B32]">
+                        <span>Rule: {quote.delivery_breakdown.rule}</span>
+                        {quote.delivery_breakdown.billed_km != null && (
+                          <span>Billed: {quote.delivery_breakdown.billed_km} km</span>
+                        )}
+                      </div>
+                      {quote.delivery_breakdown.distance_pricing_enabled && quote.delivery_fee_paise > 0 && (
+                        <div className="flex justify-between">
+                          <span>Base/Slab Fee: {rupee(quote.delivery_breakdown.base_fee_paise)}</span>
+                          {quote.delivery_breakdown.distance_fee_paise > 0 && (
+                            <span>Distance Fee: {rupee(quote.delivery_breakdown.distance_fee_paise)}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {quote.handling_fee_paise > 0 && (
                     <div className="flex justify-between text-brand-muted">
                       <span>Handling Fee</span>

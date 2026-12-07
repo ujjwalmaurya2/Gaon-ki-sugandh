@@ -426,6 +426,9 @@ enabled = true
 [functions.checkout]
 verify_jwt = false
 
+[functions.delivery-quote]
+verify_jwt = false
+
 # Capability-token subscriptions are anonymous; campaign actions authenticate and
 # check the active owner profile inside the function on every request.
 [functions.push-notifications]

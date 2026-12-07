@@ -85,7 +85,10 @@ export type OrderStatus =
   | 'Ready for Dispatch'
   | 'Out for Delivery'
   | 'Delivered'
+  | 'Failed Delivery'
   | 'Cancelled';
+
+export type DeliveryLocationSource = 'gps' | 'map_pin' | 'manual';
 
 export interface CustomerDetails {
   name: string;
@@ -98,6 +101,9 @@ export interface CustomerDetails {
   state: string;
   pincode: string;
   addressType: 'Home' | 'Work' | 'Other';
+  lat?: number;
+  lng?: number;
+  locationSource?: DeliveryLocationSource;
 }
 
 export type PaymentMethod = 'Razorpay' | 'Cash' | 'Offline UPI' | 'Offline Card';
@@ -132,7 +138,80 @@ export interface Order {
     phone: string;
     vehicleNumber: string;
   };
+  deliveryDistanceMeters?: number;
+  deliveryPricingRule?: string;
+  deliveryPricingVersion?: number;
+  deliveryLocationSource?: DeliveryLocationSource;
+  deliveryRouteProvider?: string;
   notes?: string;
+}
+
+export type DeliveryPricingMode = 'per_km' | 'slabs';
+export type DistanceRoundingMode = 'exact' | 'ceil_100m' | 'ceil_500m' | 'ceil_1km';
+
+export interface DeliverySlab {
+  minKm: number;
+  maxKm: number;
+  feeRupees: number;
+  extraPerKmRupees: number;
+  label?: string;
+}
+
+export interface DeliverySettings {
+  distancePricingEnabled: boolean;
+  storeLat: number | null;
+  storeLng: number | null;
+  storeLocationLabel: string;
+  pricingMode: DeliveryPricingMode;
+  baseFee: number;
+  perKmRate: number;
+  minFee: number;
+  freeDeliveryThreshold: number;
+  maxDeliveryDistanceKm: number;
+  distanceRounding: DistanceRoundingMode;
+  slabs: DeliverySlab[];
+  pricingVersion: number;
+  currency: 'INR';
+}
+
+export interface DeliveryFeeBreakdown {
+  distancePricingEnabled: boolean;
+  deliveryFeePaise: number;
+  distanceMeters: number | null;
+  billedKm: number | null;
+  baseFeePaise: number;
+  distanceFeePaise: number;
+  minFeePaise: number;
+  freeDeliveryThresholdPaise: number;
+  pricingMode: DeliveryPricingMode | 'legacy_flat';
+  pricingVersion: number;
+  rule: string;
+}
+
+export interface AdminDeliveryOrder {
+  id: string;
+  orderNumber: string;
+  createdAt: string;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  contactName: string;
+  contactPhone: string;
+  addressLine1: string;
+  addressLine2?: string;
+  landmark?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  deliveryLat: number | null;
+  deliveryLng: number | null;
+  deliveryDistanceMeters: number | null;
+  deliveryFeePaise: number;
+  subtotalPaise: number;
+  totalPaise: number;
+  deliveryPricingRule?: string;
+  deliveryPricingVersion?: number;
+  deliveryLocationSource?: DeliveryLocationSource;
+  deliveryRouteProvider?: string;
 }
 
 export interface Coupon {

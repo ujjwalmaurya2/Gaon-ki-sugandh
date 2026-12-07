@@ -13,6 +13,7 @@ import { ReportsTab } from './ReportsTab';
 import { TeamTab } from './TeamTab';
 import { PushNotificationsTab } from './PushNotificationsTab';
 import { BarcodesTab } from './BarcodesTab';
+import { DeliveryTab } from './DeliveryTab';
 import { SignInPanel } from '../common/SignInModal';
 import { 
   LayoutDashboard, 
@@ -31,7 +32,8 @@ import {
   Sparkles,
   Receipt,
   BarChart3,
-  Users
+  Users,
+  Navigation
 } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
@@ -66,6 +68,7 @@ export const AdminLayout: React.FC = () => {
       badge: openOrders > 0 ? `${openOrders} open` : undefined,
       staff: true,
     },
+    { id: 'delivery', label: 'Delivery & GPS', icon: <Navigation className="w-4 h-4" /> },
     { 
       id: 'offers', 
       label: 'Bumper Offers', 
@@ -274,6 +277,7 @@ export const AdminLayout: React.FC = () => {
           {activeTab === 'dashboard' && <DashboardTab onNavigate={(tab) => setActiveTab(tab)} />}
           <div hidden={activeTab !== 'pos'}><PosTab active={activeTab === 'pos'} onAssignBarcode={isOwner?(code=>{setBarcodeCandidate(code);setActiveTab('barcodes');}):undefined} /></div>
           {activeTab === 'orders' && <OrdersTab />}
+          {activeTab === 'delivery' && isOwner && <DeliveryTab />}
           {activeTab === 'offers' && isOwner && <OffersTab />}
           {activeTab === 'products' && <ProductsTab />}
           {activeTab === 'inventory' && <InventoryTab />}

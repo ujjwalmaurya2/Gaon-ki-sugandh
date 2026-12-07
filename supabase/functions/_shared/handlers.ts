@@ -4,10 +4,12 @@ import {
   keyMode, RazorpayApiError, verifyCheckoutSignature, verifyWebhookSignature,
   type RazorpayClient, type RazorpayPayment,
 } from './razorpay.ts';
+import { fetchRoadRouteMeters, isValidCoord, RoutingError, type RouteQuery, type RouteResult } from './routing.ts';
 
 export interface DbError { code?: string; message: string }
 export interface Deps {
   qr?: typeof import('./razorpay.ts').razorpayQrClient;
+  resolveRoute?: (q: RouteQuery) => Promise<RouteResult>;
   env: (name: string) => string | undefined;
   getUserId: (accessToken: string) => Promise<string | null>;
   rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: any; error: DbError | null }>;
@@ -68,6 +70,150 @@ export function razorpayConfig(env: Deps['env']) {
   return { keyId, keySecret, mode };
 }
 
+interface ResolvedDeliveryRoute {
+  enabled: boolean;
+  distance_m: number | null;
+  duration_s: number | null;
+  route_provider: string | null;
+  lat: number | null;
+  lng: number | null;
+}
+
+async function resolveServerDeliveryRoute(
+  deps: Deps,
+  rawLat: unknown,
+  rawLng: unknown,
+  cors: Record<string, string>,
+): Promise<{ route: ResolvedDeliveryRoute } | { error: Response }> {
+  const hasAny = rawLat != null || rawLng != null;
+  const lat = rawLat != null ? Number(rawLat) : null;
+  const lng = rawLng != null ? Number(rawLng) : null;
+  if (hasAny && !isValidCoord(lat, lng)) {
+    return { error: json(400, { error: 'Invalid delivery latitude/longitude coordinates.', code: 'INVALID_COORDS' }, cors) };
+  }
+  const hasCoords = lat !== null && lng !== null;
+  const provider = (deps.env('ROUTING_PROVIDER_NAME') ?? 'osrm').trim() || 'osrm';
+
+  const { data: ctx, error: ctxErr } = await deps.rpc('get_delivery_route_context', {
+    p_lat: hasCoords ? lat : null,
+    p_lng: hasCoords ? lng : null,
+    p_provider: provider,
+  });
+  if (ctxErr) return { error: dbErrorResponse(ctxErr, cors) };
+
+  const enabled = Boolean(ctx?.distance_pricing_enabled);
+  const storeLat = ctx?.store_lat != null ? Number(ctx.store_lat) : null;
+  const storeLng = ctx?.store_lng != null ? Number(ctx.store_lng) : null;
+
+  if (enabled && !hasCoords) {
+    return {
+      error: json(
+        400,
+        { error: 'Please confirm your delivery pin on the map so we can calculate road distance.', code: 'LOCATION_COORDS_REQUIRED' },
+        cors,
+      ),
+    };
+  }
+  if (enabled && (storeLat === null || storeLng === null)) {
+    return {
+      error: json(
+        503,
+        { error: 'Store dispatch location is not configured yet.', code: 'STORE_COORDS_MISSING' },
+        cors,
+      ),
+    };
+  }
+
+  if (!hasCoords || storeLat === null || storeLng === null) {
+    return { route: { enabled, distance_m: null, duration_s: null, route_provider: null, lat, lng } };
+  }
+
+  if (ctx?.cached && Number.isFinite(Number(ctx.cached.distance_m))) {
+    return {
+      route: {
+        enabled,
+        distance_m: Number(ctx.cached.distance_m),
+        duration_s: ctx.cached.duration_s != null ? Number(ctx.cached.duration_s) : null,
+        route_provider: String(ctx.cached.provider ?? provider),
+        lat,
+        lng,
+      },
+    };
+  }
+
+  try {
+    const res = await (deps.resolveRoute ?? fetchRoadRouteMeters)({
+      originLat: storeLat,
+      originLng: storeLng,
+      destLat: lat,
+      destLng: lng,
+      baseUrl: deps.env('ROUTING_PROVIDER_URL'),
+      providerName: provider,
+    });
+    await deps.rpc('put_delivery_route_cache', {
+      p_olat: storeLat,
+      p_olng: storeLng,
+      p_dlat: lat,
+      p_dlng: lng,
+      p_provider: res.provider,
+      p_distance_m: res.distanceMeters,
+      p_duration_s: res.durationSeconds,
+    }).catch(() => {});
+    return {
+      route: {
+        enabled,
+        distance_m: res.distanceMeters,
+        duration_s: res.durationSeconds,
+        route_provider: res.provider,
+        lat,
+        lng,
+      },
+    };
+  } catch (e) {
+    if (enabled) {
+      const code = e instanceof RoutingError ? e.code : 'ROUTE_UNAVAILABLE';
+      const msg = e instanceof Error ? e.message : 'Road distance could not be calculated right now.';
+      return { error: json(code === 'INVALID_COORDS' ? 400 : 503, { error: msg, code }, cors) };
+    }
+    return { route: { enabled, distance_m: null, duration_s: null, route_provider: null, lat, lng } };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// POST /delivery-quote — server-verified road distance + delivery pricing quote
+// ---------------------------------------------------------------------------
+export async function handleDeliveryQuote(req: Request, deps: Deps): Promise<Response> {
+  const cors = corsHeaders(req, deps.env);
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json(405, { error: 'Method not allowed' }, cors);
+
+  let body: any;
+  try { body = await readJson(req); } catch { return json(400, { error: 'Invalid request body', code: 'BAD_REQUEST' }, cors); }
+  if (!Array.isArray(body?.items)) {
+    return json(400, { error: 'items are required', code: 'BAD_REQUEST' }, cors);
+  }
+
+  const userId = await authUser(req, deps);
+  const resolved = await resolveServerDeliveryRoute(deps, body?.lat, body?.lng, cors);
+  if ('error' in resolved) return resolved.error;
+
+  const { data: quote, error } = await deps.rpc('quote_online_delivery', {
+    p_customer_id: userId,
+    p_items: body.items.map((i: any) => ({ variant_id: i?.variant_id, quantity: i?.quantity })),
+    p_coupon_code: typeof body?.coupon_code === 'string' ? body.coupon_code : null,
+    p_pincode: typeof body?.pincode === 'string' ? body.pincode : null,
+    p_distance_m: resolved.route.distance_m,
+  });
+  if (error) return dbErrorResponse(error, cors);
+
+  return json(200, {
+    ...quote,
+    distance_m: resolved.route.distance_m,
+    duration_s: resolved.route.duration_s,
+    route_provider: resolved.route.route_provider,
+  }, cors);
+}
+
 // ---------------------------------------------------------------------------
 // POST /checkout — create (or reuse) the order and its Razorpay order
 // ---------------------------------------------------------------------------
@@ -89,7 +235,35 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
     return json(400, { error: 'items, contact, address and idempotency_key are required', code: 'BAD_REQUEST' }, cors);
   }
 
-  // Only variant ids and quantities are sent to the database; prices come from the database.
+  let deliveryMeta: Record<string, unknown> | undefined;
+  const hasGeoInput = body.address?.lat != null || body.address?.lng != null;
+  if (hasGeoInput || deps.resolveRoute) {
+    const resolved = await resolveServerDeliveryRoute(deps, body.address?.lat, body.address?.lng, cors);
+    if ('error' in resolved) return resolved.error;
+    if (resolved.route.lat !== null || resolved.route.distance_m !== null) {
+      deliveryMeta = {
+        lat: resolved.route.lat,
+        lng: resolved.route.lng,
+        distance_m: resolved.route.distance_m,
+        route_provider: resolved.route.route_provider,
+        location_source: body.address?.location_source,
+      };
+    }
+  } else {
+    // Also guard distance-pricing mode when browser tries to omit coordinates completely
+    const { data: ctx } = await deps.rpc('get_delivery_route_context', {
+      p_lat: null, p_lng: null, p_provider: (deps.env('ROUTING_PROVIDER_NAME') ?? 'osrm').trim() || 'osrm',
+    });
+    if (ctx?.distance_pricing_enabled) {
+      return json(
+        400,
+        { error: 'Please confirm your delivery pin on the map so we can calculate road distance.', code: 'LOCATION_COORDS_REQUIRED' },
+        cors,
+      );
+    }
+  }
+
+  // Only variant ids and quantities are sent to the database; prices and delivery fees come from the server.
   const { data: order, error } = await deps.rpc('create_online_order', {
     p_customer_id: userId,
     p_items: body.items.map((i: any) => ({ variant_id: i?.variant_id, quantity: i?.quantity })),
@@ -98,6 +272,7 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
     p_coupon_code: typeof body.coupon_code === 'string' ? body.coupon_code : null,
     p_note: typeof body.note === 'string' ? body.note : null,
     p_idempotency_key: body.idempotency_key,
+    ...(deliveryMeta ? { p_delivery_meta: deliveryMeta } : {}),
   });
   if (error) return dbErrorResponse(error, cors);
 

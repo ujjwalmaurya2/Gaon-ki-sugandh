@@ -14,12 +14,15 @@
     "test:e2e": "node tests/e2e/payments-local.mjs",
     "test:pwa": "node --test tests/pwa/*.test.mjs tests/pwa/*.test.ts tests/functions/push.test.ts",
     "test:pos": "node --test --test-isolation=none tests/pos/*.test.ts tests/pos/*.test.mjs",
+    "test:delivery": "node --test --test-isolation=none tests/delivery/*.test.ts tests/delivery/*.test.mjs",
     "push:keys": "node scripts/generate-push-secrets.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
+    "@types/leaflet": "^1.9.23",
     "canvas-confetti": "^1.9.4",
     "jsbarcode": "^3.12.3",
+    "leaflet": "^1.9.4",
     "lucide-react": "^1.59.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

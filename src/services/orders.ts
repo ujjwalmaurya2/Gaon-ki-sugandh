@@ -9,11 +9,11 @@ import type {
 const STATUS: Record<string, OrderStatus> = {
   pending_payment: 'Awaiting Payment', payment_failed: 'Payment Failed', expired: 'Expired', confirmed: 'Confirmed',
   preparing: 'Preparing', ready_for_dispatch: 'Ready for Dispatch', out_for_delivery: 'Out for Delivery',
-  delivered: 'Delivered', cancelled: 'Cancelled',
+  failed_delivery: 'Failed Delivery', delivered: 'Delivered', cancelled: 'Cancelled',
 };
 export const DB_STATUS: Partial<Record<OrderStatus, string>> = {
   Confirmed: 'confirmed', Preparing: 'preparing', 'Ready for Dispatch': 'ready_for_dispatch',
-  'Out for Delivery': 'out_for_delivery', Delivered: 'delivered',
+  'Out for Delivery': 'out_for_delivery', 'Failed Delivery': 'failed_delivery', Delivered: 'delivered',
 };
 const PAY_STATUS: Record<string, PaymentStatus> = {
   paid: 'Paid', pending: 'Pending', failed: 'Failed', refunded: 'Refunded', partially_refunded: 'Partially Refunded', unpaid: 'Unpaid',
@@ -185,7 +185,7 @@ export interface CheckoutSession {
 }
 export const startCheckout = (body: {
   items: { variant_id: string; quantity: number }[]; contact: { name: string; phone: string; email?: string };
-  address: Record<string, string | undefined>; coupon_code?: string | null; note?: string; idempotency_key: string;
+  address: Record<string, string | number | undefined>; coupon_code?: string | null; note?: string; idempotency_key: string;
 }) => invoke<CheckoutSession>('checkout', body);
 
 export interface RazorpayResult { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
