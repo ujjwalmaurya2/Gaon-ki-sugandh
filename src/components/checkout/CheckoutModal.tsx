@@ -62,12 +62,14 @@ export const CheckoutModal: React.FC = () => {
   const [isQuoting, setIsQuoting] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
   const [payMessage, setPayMessage] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>('razorpay');
+  const activePaymentMethod = deliverySettings.codEnabled ? paymentMethod : 'razorpay';
 
   const items = useMemo(() => cart.map((c) => ({ variant_id: c.variantId, quantity: c.quantity })), [cart]);
 
   // One idempotency key per distinct order attempt: retries/double-clicks reuse the same server order,
-  // any change to cart, coupon or address starts a new one.
-  const fingerprint = JSON.stringify([items, appliedCoupon?.code ?? null, customer]);
+  // any change to cart, coupon, address or payment method starts a new one.
+  const fingerprint = JSON.stringify([items, appliedCoupon?.code ?? null, customer, activePaymentMethod]);
   const [attempt, setAttempt] = useState<{ fp: string; key: string } | null>(null);
   const idempotencyKey = attempt?.fp === fingerprint ? attempt.key : null;
 
@@ -194,7 +196,13 @@ export const CheckoutModal: React.FC = () => {
         },
         coupon_code: appliedCoupon?.code ?? null,
         idempotency_key: key,
+        payment_method: activePaymentMethod,
       });
+      if (session.payment_method === 'cod' || session.status === 'confirmed') {
+        showToast(`Order #${session.order_number} confirmed (Pay on Delivery)!`, 'success');
+        finishPaid(session.order_number);
+        return;
+      }
       if (session.payment_status === 'paid') {
         finishPaid(session.order_number);
         return;
@@ -461,9 +469,47 @@ export const CheckoutModal: React.FC = () => {
                 </div>
               )}
 
+              {deliverySettings.codEnabled && (
+                <div className="space-y-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-brand-dark block">
+                    Payment Method
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('razorpay')}
+                      className={`p-3 rounded-xl border text-left transition-all ${
+                        activePaymentMethod === 'razorpay'
+                          ? 'border-brand-green bg-emerald-50/70 ring-1 ring-brand-green'
+                          : 'border-brand-border bg-white hover:bg-brand-bg'
+                      }`}
+                    >
+                      <div className="font-black text-brand-dark">Pay Online (Razorpay)</div>
+                      <div className="text-[10px] text-brand-muted">UPI, Cards, Netbanking</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('cod')}
+                      className={`p-3 rounded-xl border text-left transition-all ${
+                        activePaymentMethod === 'cod'
+                          ? 'border-amber-600 bg-amber-50 ring-1 ring-amber-600'
+                          : 'border-brand-border bg-white hover:bg-brand-bg'
+                      }`}
+                    >
+                      <div className="font-black text-amber-950">Pay on Delivery (Cash / Demo)</div>
+                      <div className="text-[10px] text-amber-800">Confirm now without online payment</div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700" />
-                <span>Pay securely with UPI, cards, net banking or wallets via Razorpay. Your order is confirmed only after the payment is verified.</span>
+                <span>
+                  {activePaymentMethod === 'cod'
+                    ? 'Order will be confirmed immediately with your GPS location & distance breakdown. Collect payment at delivery.'
+                    : 'Pay securely with UPI, cards, net banking or wallets via Razorpay. Your order is confirmed only after the payment is verified.'}
+                </span>
               </div>
               {payMessage && !isPaying && <p role="status" className="text-xs font-semibold text-brand-dark">{payMessage}</p>}
             </div>
@@ -502,7 +548,11 @@ export const CheckoutModal: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <span>Pay {quote ? rupee(quote.total_paise) : ''} securely</span>
+                  <span>
+                    {activePaymentMethod === 'cod'
+                      ? `Confirm Order (${quote ? rupee(quote.total_paise) : ''}) • COD`
+                      : `Pay ${quote ? rupee(quote.total_paise) : ''} securely`}
+                  </span>
                   <ShieldCheck className="w-4 h-4 text-brand-yellow" />
                 </>
               )}

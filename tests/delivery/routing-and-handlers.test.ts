@@ -40,12 +40,12 @@ function makeDeps(over: Partial<Deps> = {}, envOver: Record<string, string | und
           error: null,
         };
       }
-      if (fn === 'create_online_order') {
+      if (fn === 'create_online_order' || fn === 'create_cod_online_order') {
         return {
           data: {
             order_id: 'o-1',
             order_number: 'GKS-10002',
-            status: 'pending_payment',
+            status: fn === 'create_cod_online_order' ? 'confirmed' : 'pending_payment',
             payment_status: 'pending',
             total_paise: 56000,
             razorpay_order_id: null,
@@ -202,4 +202,33 @@ test('checkout ignores client-supplied delivery fees, resolves route server-side
   );
   assert.equal(failRes.status, 503);
   assert.equal(failing.calls.some((c) => c.fn === 'create_online_order'), false);
+});
+
+test('checkout payment_method=cod uses create_cod_online_order and skips Razorpay', async () => {
+  let rzpCalled = false;
+  const { deps, calls } = makeDeps({
+    resolveRoute: async () => ({ distanceMeters: 3100, durationSeconds: 400, provider: 'osrm' }),
+    razorpay: () => ({
+      createOrder: async () => { rzpCalled = true; throw new Error('should not call rzp'); },
+      fetchPayment: async () => { throw new Error('unused'); },
+    }),
+  });
+  const req = new Request('http://x/checkout', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer good-token' },
+    body: JSON.stringify({
+      items: [{ variant_id: 'v1', quantity: 1 }],
+      contact: { name: 'A', phone: '9876543210' },
+      address: { line1: '1', city: 'Prayagraj', state: 'UP', pincode: '211001', lat: 25.47, lng: 81.86, location_source: 'gps' },
+      payment_method: 'cod',
+      idempotency_key: 'cod-key-123456',
+    }),
+  });
+  const res = await handleCheckout(req, deps);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(rzpCalled, false);
+  assert.equal(body.payment_method, 'cod');
+  assert.equal(body.status, 'confirmed');
+  assert.ok(calls.some((c) => c.fn === 'create_cod_online_order'));
 });

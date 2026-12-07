@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { Order, OrderStatus } from '../../types';
+import { externalMapDirectionsUrl } from '../../services/deliveryMap';
+import { formatDistanceKm } from '../../utils/deliveryPricing';
 import { 
   Search, 
   Filter, 
@@ -17,7 +19,7 @@ import {
 } from 'lucide-react';
 
 export const OrdersTab: React.FC = () => {
-  const { orders, updateOrderStatus, cancelOrder, setTrackingOrderId, settings } = useStore();
+  const { orders, updateOrderStatus, cancelOrder, setTrackingOrderId, settings, deliverySettings, isOwner } = useStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
@@ -132,9 +134,23 @@ export const OrdersTab: React.FC = () => {
                       <td className="py-3.5 px-4">
                         <span className="font-bold text-brand-dark block">{order.customer.name}</span>
                         <span className="text-[10px] text-brand-muted block">{order.customer.phone}</span>
-                        <span className="text-[10px] text-brand-muted truncate max-w-[140px] block">
+                        <span className="text-[10px] text-brand-muted truncate max-w-[160px] block">
                           {order.customer.city} ({order.customer.pincode})
                         </span>
+                        {isOwner && order.customer.lat != null && order.customer.lng != null && (
+                          <a
+                            href={externalMapDirectionsUrl(order.customer.lat, order.customer.lng, deliverySettings.storeLat, deliverySettings.storeLng)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-mono font-bold text-brand-green hover:underline"
+                          >
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span>{order.customer.lat.toFixed(5)}, {order.customer.lng.toFixed(5)}</span>
+                            {order.deliveryDistanceMeters != null && (
+                              <span>({formatDistanceKm(order.deliveryDistanceMeters)})</span>
+                            )}
+                          </a>
+                        )}
                       </td>
 
                       {/* Items */}
@@ -281,11 +297,19 @@ export const OrdersTab: React.FC = () => {
               </div>
 
               {/* Customer details */}
-              <div className="text-[11px]">
+              <div className="text-[11px] space-y-1">
                 <p className="font-bold text-brand-dark">Billed & Delivered To:</p>
                 <p className="font-semibold text-brand-dark">{selectedOrderForInvoice.customer.name}</p>
                 <p className="text-brand-muted">{selectedOrderForInvoice.customer.addressLine1}, {selectedOrderForInvoice.customer.city} ({selectedOrderForInvoice.customer.pincode})</p>
                 <p className="text-brand-muted">Phone: {selectedOrderForInvoice.customer.phone}</p>
+                {isOwner && selectedOrderForInvoice.customer.lat != null && selectedOrderForInvoice.customer.lng != null && (
+                  <p className="font-mono text-[10px] text-brand-green font-bold">
+                    GPS: {selectedOrderForInvoice.customer.lat.toFixed(5)}, {selectedOrderForInvoice.customer.lng.toFixed(5)}
+                    {selectedOrderForInvoice.deliveryDistanceMeters != null
+                      ? ` • Road distance: ${formatDistanceKm(selectedOrderForInvoice.deliveryDistanceMeters)}`
+                      : ''}
+                  </p>
+                )}
               </div>
 
               {/* Line Items */}

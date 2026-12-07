@@ -23,6 +23,15 @@ const PROVIDER: Record<string, string> = { razorpay: 'Razorpay', cash: 'Cash', o
 const ORDER_SELECT = `id, order_number, channel, customer_id, created_by, status, payment_status, reservation_status, reservation_expires_at,
   mrp_total_paise, subtotal_paise, coupon_discount_paise, offer_discount_paise, delivery_fee_paise, handling_fee_paise,
   tax_paise, total_paise, coupon_code, contact_name, contact_phone, contact_email, delivery_address, customer_note, created_at,
+  delivery_distance_m, delivery_pricing_version, delivery_pricing_rule, delivery_location_source, delivery_route_provider,
+  order_delivery_locations(lat, lng, location_source),
+  order_items(product_id, variant_id, product_name, variant_name, sku, unit_price_paise, unit_mrp_paise, quantity, line_total_paise),
+  order_status_history(to_status, note, created_at),
+  payments(provider, status, offline_reference, method, provider_payment_id, provider_qr_id)`;
+
+const ORDER_SELECT_LEGACY = `id, order_number, channel, customer_id, created_by, status, payment_status, reservation_status, reservation_expires_at,
+  mrp_total_paise, subtotal_paise, coupon_discount_paise, offer_discount_paise, delivery_fee_paise, handling_fee_paise,
+  tax_paise, total_paise, coupon_code, contact_name, contact_phone, contact_email, delivery_address, customer_note, created_at,
   order_items(product_id, variant_id, product_name, variant_name, sku, unit_price_paise, unit_mrp_paise, quantity, line_total_paise),
   order_status_history(to_status, note, created_at),
   payments(provider, status, offline_reference, method, provider_payment_id, provider_qr_id)`;
@@ -40,10 +49,16 @@ function mapItems(r: any, catalogue: Product[]): CartItem[] {
 
 function mapOrder(r: any, catalogue: Product[]): Order {
   const a = r.delivery_address ?? {};
+  const loc = Array.isArray(r.order_delivery_locations)
+    ? r.order_delivery_locations[0]
+    : r.order_delivery_locations;
   const customer: CustomerDetails = {
     name: r.contact_name, phone: r.contact_phone ?? '', email: r.contact_email ?? '',
     addressLine1: a.line1 ?? '', addressLine2: a.line2, landmark: a.landmark, city: a.city ?? '', state: a.state ?? '',
     pincode: a.pincode ?? '', addressType: a.label ?? 'Home',
+    lat: loc?.lat != null ? Number(loc.lat) : undefined,
+    lng: loc?.lng != null ? Number(loc.lng) : undefined,
+    locationSource: loc?.location_source ?? r.delivery_location_source ?? undefined,
   };
   const pay = (r.payments ?? [])[0];
   return {
@@ -60,6 +75,11 @@ function mapOrder(r: any, catalogue: Product[]): Order {
       .sort((x, y) => x.created_at.localeCompare(y.created_at))
       .map((h) => ({ status: STATUS[h.to_status] ?? 'Confirmed', timestamp: h.created_at, note: h.note ?? undefined })),
     deliveryEstimateMinutes: 0,
+    deliveryDistanceMeters: r.delivery_distance_m != null ? Number(r.delivery_distance_m) : undefined,
+    deliveryPricingRule: r.delivery_pricing_rule ?? undefined,
+    deliveryPricingVersion: r.delivery_pricing_version != null ? Number(r.delivery_pricing_version) : undefined,
+    deliveryLocationSource: loc?.location_source ?? r.delivery_location_source ?? undefined,
+    deliveryRouteProvider: r.delivery_route_provider ?? undefined,
     notes: r.customer_note ?? undefined,
   };
 }
@@ -91,9 +111,10 @@ export function mapSale(r: any): OfflineSale {
 export async function fetchOrders(catalogue: Product[]): Promise<{ online: Order[]; pos: OfflineSale[] }> {
   let { data, error } = await requireSupabase().from('orders').select(ORDER_SELECT)
     .order('created_at', { ascending: false }).limit(500);
-  if(error&&['42703','PGRST204'].includes(error.code)){
-    const legacy=await requireSupabase().from('orders').select(ORDER_SELECT.replace(', provider_qr_id','')).order('created_at',{ascending:false}).limit(500);
-    data=legacy.data as typeof data;error=legacy.error;
+  if (error && ['42703', 'PGRST204', 'PGRST200', '42P01'].includes(error.code ?? '')) {
+    const legacy = await requireSupabase().from('orders').select(ORDER_SELECT_LEGACY).order('created_at', { ascending: false }).limit(500);
+    data = legacy.data as typeof data;
+    error = legacy.error;
   }
   if (error) fail(error);
   const rows = data ?? [];
@@ -179,13 +200,15 @@ export async function invoke<T>(fn: string, body: Record<string, unknown>): Prom
 }
 
 export interface CheckoutSession {
-  order_id: string; order_number: string; status: string; payment_status: string; total_paise: number;
+  order_id: string; order_number: string; status: string; payment_status: string;
+  payment_method?: 'razorpay' | 'cod'; total_paise: number;
   razorpay_order_id: string | null; key_id: string; mode: 'test' | 'live';
   prefill: { name?: string; email?: string; contact?: string };
 }
 export const startCheckout = (body: {
   items: { variant_id: string; quantity: number }[]; contact: { name: string; phone: string; email?: string };
   address: Record<string, string | number | undefined>; coupon_code?: string | null; note?: string; idempotency_key: string;
+  payment_method?: 'razorpay' | 'cod';
 }) => invoke<CheckoutSession>('checkout', body);
 
 export interface RazorpayResult { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }

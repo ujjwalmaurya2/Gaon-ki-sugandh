@@ -161,30 +161,56 @@ export const DeliverySettingsPanel: React.FC = () => {
         </div>
       )}
 
-      {/* Enable/Disable Switch */}
-      <label
-        className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border font-bold ${
-          form.distancePricingEnabled
-            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-            : 'bg-brand-bg border-brand-border text-brand-dark'
-        }`}
-      >
-        <div>
-          <span>
-            Distance-Based Road Delivery Pricing is{' '}
-            {form.distancePricingEnabled ? 'ENABLED' : 'DISABLED (Using legacy PIN flat rate)'}
-          </span>
-          <span className="block text-[10px] font-medium text-brand-muted mt-0.5">
-            When enabled, checkout calculates road distance via OpenStreetMap routing from your verified dispatch pin.
-          </span>
-        </div>
-        <input
-          type="checkbox"
-          checked={form.distancePricingEnabled}
-          onChange={(e) => setForm((prev) => ({ ...prev, distancePricingEnabled: e.target.checked }))}
-          className="w-5 h-5 accent-brand-green"
-        />
-      </label>
+      {/* Enable/Disable Switches */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <label
+          className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border font-bold ${
+            form.distancePricingEnabled
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+              : 'bg-brand-bg border-brand-border text-brand-dark'
+          }`}
+        >
+          <div>
+            <span>
+              Distance-Based Road Delivery Pricing:{' '}
+              {form.distancePricingEnabled ? 'ENABLED' : 'OFF (Legacy PIN flat rate)'}
+            </span>
+            <span className="block text-[10px] font-medium text-brand-muted mt-0.5">
+              Calculates road distance via OpenStreetMap routing from your verified dispatch pin.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={form.distancePricingEnabled}
+            onChange={(e) => setForm((prev) => ({ ...prev, distancePricingEnabled: e.target.checked }))}
+            className="w-5 h-5 accent-brand-green"
+          />
+        </label>
+
+        <label
+          className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border font-bold ${
+            form.codEnabled
+              ? 'bg-amber-50 border-amber-300 text-amber-950'
+              : 'bg-brand-bg border-brand-border text-brand-dark'
+          }`}
+        >
+          <div>
+            <span>
+              Cash on Delivery / Pay Later (Demo):{' '}
+              {form.codEnabled ? 'ENABLED' : 'DISABLED'}
+            </span>
+            <span className="block text-[10px] font-medium text-brand-muted mt-0.5">
+              Lets customers confirm orders without online payment (great for GPS testing; toggle off anytime).
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={Boolean(form.codEnabled)}
+            onChange={(e) => setForm((prev) => ({ ...prev, codEnabled: e.target.checked }))}
+            className="w-5 h-5 accent-amber-600"
+          />
+        </label>
+      </div>
 
       {/* Dispatch Origin Map & Coordinates */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

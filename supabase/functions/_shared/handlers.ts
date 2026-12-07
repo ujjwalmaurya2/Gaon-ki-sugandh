@@ -225,14 +225,19 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
   const userId = await authUser(req, deps);
   if (!userId) return json(401, { error: 'Please sign in to place an order.', code: 'UNAUTHENTICATED' }, cors);
 
-  const cfg = razorpayConfig(deps.env);
-  if ('error' in cfg) return json(503, { error: cfg.error, code: 'PAYMENTS_NOT_CONFIGURED' }, cors);
-
   let body: any;
   try { body = await readJson(req); } catch { return json(400, { error: 'Invalid request body', code: 'BAD_REQUEST' }, cors); }
   if (!Array.isArray(body?.items) || typeof body?.idempotency_key !== 'string'
       || typeof body?.contact !== 'object' || typeof body?.address !== 'object') {
     return json(400, { error: 'items, contact, address and idempotency_key are required', code: 'BAD_REQUEST' }, cors);
+  }
+
+  const paymentMethod = body?.payment_method === 'cod' ? 'cod' : 'razorpay';
+  let cfg: { keyId: string; keySecret: string; mode: 'test' | 'live' } | null = null;
+  if (paymentMethod === 'razorpay') {
+    const rzpCfg = razorpayConfig(deps.env);
+    if ('error' in rzpCfg) return json(503, { error: rzpCfg.error, code: 'PAYMENTS_NOT_CONFIGURED' }, cors);
+    cfg = rzpCfg;
   }
 
   let deliveryMeta: Record<string, unknown> | undefined;
@@ -263,8 +268,9 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
     }
   }
 
+  const rpcName = paymentMethod === 'cod' ? 'create_cod_online_order' : 'create_online_order';
   // Only variant ids and quantities are sent to the database; prices and delivery fees come from the server.
-  const { data: order, error } = await deps.rpc('create_online_order', {
+  const { data: order, error } = await deps.rpc(rpcName, {
     p_customer_id: userId,
     p_items: body.items.map((i: any) => ({ variant_id: i?.variant_id, quantity: i?.quantity })),
     p_contact: body.contact,
@@ -277,15 +283,31 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
   if (error) return dbErrorResponse(error, cors);
 
   let view = order;
+  if (paymentMethod === 'cod') {
+    return json(200, {
+      order_id: view.order_id,
+      order_number: view.order_number,
+      status: view.status,
+      payment_status: view.payment_status,
+      payment_method: 'cod',
+      total_paise: Number(view.total_paise),
+      currency: 'INR',
+      razorpay_order_id: null,
+      key_id: '',
+      mode: 'test',
+      prefill: { name: view.contact_name, email: view.contact_email ?? undefined, contact: view.contact_phone },
+    }, cors);
+  }
+
   if (view.status === 'pending_payment' && !view.razorpay_order_id) {
     try {
-      const rzp = deps.razorpay(cfg.keyId, cfg.keySecret);
+      const rzp = deps.razorpay(cfg!.keyId, cfg!.keySecret);
       const ro = await rzp.createOrder({
         amount: Number(view.total_paise), currency: 'INR', receipt: view.order_number,
         notes: { order_id: view.order_id, order_number: view.order_number },
       });
       if (ro.amount !== Number(view.total_paise) || ro.currency !== 'INR') throw new Error('Razorpay order amount mismatch');
-      const attached = await deps.rpc('attach_razorpay_order', { p_order_id: view.order_id, p_provider_order_id: ro.id, p_mode: cfg.mode });
+      const attached = await deps.rpc('attach_razorpay_order', { p_order_id: view.order_id, p_provider_order_id: ro.id, p_mode: cfg!.mode });
       if (attached.error) return dbErrorResponse(attached.error, cors);
       view = attached.data;
     } catch (e) {
@@ -299,12 +321,13 @@ export async function handleCheckout(req: Request, deps: Deps): Promise<Response
     order_number: view.order_number,
     status: view.status,
     payment_status: view.payment_status,
+    payment_method: 'razorpay',
     total_paise: Number(view.total_paise),
     currency: 'INR',
     razorpay_order_id: view.razorpay_order_id,
     reservation_expires_at: view.reservation_expires_at,
-    key_id: cfg.keyId,
-    mode: cfg.mode,
+    key_id: cfg!.keyId,
+    mode: cfg!.mode,
     prefill: { name: view.contact_name, email: view.contact_email ?? undefined, contact: view.contact_phone },
   }, cors);
 }

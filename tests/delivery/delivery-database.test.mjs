@@ -34,6 +34,7 @@ async function setup() {
       'pos_razorpay_qr',
       'business_workflows',
       'gps_distance_delivery',
+      'cod_demo_orders',
     ]) {
       const file = fs.readdirSync('supabase/migrations').find((f) => f.endsWith(`_${suffix}.sql`));
       await db.exec(sql(`supabase/migrations/${file}`));
@@ -170,6 +171,59 @@ test('distance pricing, authorization, coordinate privacy RLS, and failed_delive
     await db.query(`select public.update_order_status($1,'delivered','Delivered on second attempt')`, [created.order_id]);
     const st2 = (await db.query(`select status::text as s from public.orders where id=$1`, [created.order_id])).rows[0].s;
     assert.equal(st2, 'delivered');
+
+    // 5. COD / Demo Order: refused while cod_enabled=false, allowed once owner enables cod_enabled=true
+    await db.exec('reset role');
+    await assert.rejects(
+      db.query(`select public.create_cod_online_order($1,$2,$3,$4,null,null,'cod-off-0001',$5)`, [
+        custA,
+        items1,
+        JSON.stringify({ name: 'Asha', phone: '9876543210' }),
+        JSON.stringify({ line1: '7/7 Lohia Marg', city: 'Prayagraj', state: 'UP', pincode: '211001' }),
+        JSON.stringify({ lat: 25.47, lng: 81.86, distance_m: 3800, route_provider: 'osrm', location_source: 'gps' }),
+      ]),
+      /currently disabled/,
+    );
+
+    await login(db, owner);
+    await db.query(`select public.update_delivery_settings($1)`, [
+      JSON.stringify({
+        distance_pricing_enabled: true,
+        cod_enabled: true,
+        store_lat: 25.453,
+        store_lng: 81.835,
+        store_location_label: 'Civil Lines Dispatch',
+        pricing_mode: 'per_km',
+        base_fee_paise: 2000,
+        per_km_rate_paise: 1000,
+        min_fee_paise: 4000,
+        free_delivery_threshold_paise: 100000,
+        max_delivery_distance_m: 10000,
+        distance_rounding: 'ceil_1km',
+        slabs: [],
+      }),
+    ]);
+
+    await db.exec('reset role');
+    const codOrder = (
+      await db.query(`select public.create_cod_online_order($1,$2,$3,$4,null,'GPS test','cod-on-0001',$5) as r`, [
+        custA,
+        items1,
+        JSON.stringify({ name: 'Asha', phone: '9876543210' }),
+        JSON.stringify({ line1: '7/7 Lohia Marg', city: 'Prayagraj', state: 'UP', pincode: '211001' }),
+        JSON.stringify({ lat: 25.48, lng: 81.87, distance_m: 4100, route_provider: 'osrm', location_source: 'gps' }),
+      ])
+    ).rows[0].r;
+    assert.equal(codOrder.status, 'confirmed');
+    assert.equal(codOrder.payment_status, 'pending');
+
+    await login(db, owner);
+    const adminAfterCod = (await db.query(`select public.admin_delivery_orders() as r`)).rows[0].r;
+    const codRow = adminAfterCod.find((x) => x.order_number === codOrder.order_number);
+    assert.ok(codRow);
+    assert.equal(codRow.delivery_lat, 25.48);
+    assert.equal(codRow.delivery_lng, 81.87);
+    assert.equal(codRow.delivery_distance_m, 4100);
   } finally {
     await db.close();
   }
