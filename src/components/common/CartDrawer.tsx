@@ -30,6 +30,7 @@ export const CartDrawer: React.FC = () => {
     applyCoupon,
     removeCoupon,
     coupons,
+    profile,
     setIsCheckoutOpen,
     proceedToCheckout
   } = useStore();
@@ -278,16 +279,23 @@ export const CartDrawer: React.FC = () => {
 
                       {/* Quick Coupon Pills */}
                       <div className="flex flex-wrap gap-1.5 pt-1">
-                        {coupons.filter(c => c.isActive).map(c => (
-                          <button
-                            key={c.code}
-                            onClick={() => handleApplyCoupon(c.code)}
-                            className="text-[10px] font-bold text-brand-green bg-brand-greenLight hover:bg-emerald-100 border border-brand-green/30 px-2 py-1 rounded-md transition-colors flex items-center gap-1 active:scale-95"
-                          >
-                            <Sparkles className="w-2.5 h-2.5 shrink-0" />
-                            <span>{c.code}</span>
-                          </button>
-                        ))}
+                        {coupons
+                          .filter((c) => c.isActive && (!c.assignedUserId || c.assignedUserId === profile?.id))
+                          .map((c) => (
+                            <button
+                              key={c.code}
+                              onClick={() => handleApplyCoupon(c.code)}
+                              className="text-[10px] font-bold text-brand-green bg-brand-greenLight hover:bg-emerald-100 border border-brand-green/30 px-2 py-1 rounded-md transition-colors flex items-center gap-1 active:scale-95"
+                            >
+                              <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                              <span>{c.code}</span>
+                              {c.assignedUserId && c.assignedUserId === profile?.id && (
+                                <span className="ml-0.5 px-1 py-0.2 bg-brand-green text-white text-[9px] rounded font-black">
+                                  For You
+                                </span>
+                              )}
+                            </button>
+                          ))}
                       </div>
                     </div>
                   )}

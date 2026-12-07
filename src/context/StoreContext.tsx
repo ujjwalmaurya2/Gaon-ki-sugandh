@@ -86,7 +86,9 @@ interface StoreContextType {
   appliedCoupon: Coupon | null;
   applyCoupon: (code: string) => { success: boolean; message: string };
   removeCoupon: () => void;
-  addCoupon: (coupon: Coupon) => Promise<void>;
+  addCoupon: (coupon: Coupon) => Promise<boolean>;
+  updateCoupon: (id: string, coupon: Coupon) => Promise<boolean>;
+  deleteCoupon: (id: string | undefined, code: string) => Promise<boolean>;
   toggleCouponActive: (code: string) => Promise<void>;
 
   // Settings
@@ -1090,6 +1092,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!/^[A-Z0-9]{3,30}$/.test(cleanCode)) return { success: false, message: 'Invalid coupon code' };
     const found = coupons.find((c) => c.code.toUpperCase() === cleanCode);
     if (found && !found.isActive) return { success: false, message: 'This coupon has expired or is inactive' };
+    if (found?.assignedUserId && found.assignedUserId !== profile?.id) {
+      return { success: false, message: `Coupon ${found.code} is assigned to another account` };
+    }
     if (found && cartTotal < found.minOrderValue) {
       return { success: false, message: `Add ₹${found.minOrderValue - cartTotal} more to apply ${found.code}` };
     }
@@ -1106,8 +1111,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showToast('Coupon removed', 'info');
   };
 
-  const addCoupon = async (newCoupon: Coupon) => {
-    await run(() => store.createCoupon(newCoupon), `Created coupon ${newCoupon.code.toUpperCase()}`, [refreshCatalogue]);
+  const addCoupon = async (newCoupon: Coupon): Promise<boolean> => {
+    return run(() => store.createCoupon(newCoupon), `Created coupon ${newCoupon.code.toUpperCase()}`, [refreshCatalogue]);
+  };
+
+  const updateCoupon = async (id: string, nextCoupon: Coupon): Promise<boolean> => {
+    return run(() => store.updateCoupon(id, nextCoupon), `Updated coupon ${nextCoupon.code.toUpperCase()}`, [refreshCatalogue]);
+  };
+
+  const deleteCoupon = async (id: string | undefined, code: string): Promise<boolean> => {
+    const ok = await run(() => store.deleteCoupon(id, code), `Deleted coupon ${code}`, [refreshCatalogue]);
+    if (ok) {
+      setAppliedCoupon((prev) => (prev?.code === code ? null : prev));
+    }
+    return ok;
   };
 
   const toggleCouponActive = async (code: string) => {
@@ -1181,7 +1198,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         cartCount, cartTotal, cartMrpTotal, cartSavings, isCartOpen, setIsCartOpen,
         orders, refreshOrders, updateOrderStatus, cancelOrder, getOrderById,
         inventoryLogs, refreshInventoryLog, adjustStock, setExactStock,
-        coupons, appliedCoupon, applyCoupon, removeCoupon, addCoupon, toggleCouponActive,
+        coupons, appliedCoupon, applyCoupon, removeCoupon, addCoupon, updateCoupon, deleteCoupon, toggleCouponActive,
         settings, updateSettings, deliverySettings, updateDeliverySettings, notifications,
         deliveryLocation, setDeliveryLocation, isPincodeServiceable,
         userId, profile, isStaff, isOwner, isSignInOpen, setIsSignInOpen, signOut,

@@ -294,13 +294,44 @@ export async function saveSettings(next: StoreSettings, prev: StoreSettings): Pr
 // ---------------------------------------------------------------------------
 // Coupons (validated again by the server at checkout)
 // ---------------------------------------------------------------------------
+export interface CustomerAccountOption {
+  id: string;
+  email: string | null;
+  fullName: string | null;
+  phone: string | null;
+  role: string;
+  isActive: boolean;
+}
+
+function toCouponRow(c: Coupon) {
+  const pct = c.discountType === 'percentage';
+  const assignedUserId = c.assignedUserId?.trim() || null;
+  return {
+    code: c.code.trim().toUpperCase(),
+    description: c.description?.trim() || null,
+    discount_type: pct ? 'percentage' : 'fixed',
+    percent_off: pct ? Math.round(c.discountValue) : null,
+    amount_off_paise: pct ? null : toPaise(c.discountValue),
+    max_discount_paise: pct && c.maxDiscount && c.maxDiscount > 0 ? toPaise(c.maxDiscount) : null,
+    min_order_paise: toPaise(c.minOrderValue || 0),
+    is_active: c.isActive,
+    is_public: assignedUserId ? false : (c.isPublic ?? true),
+    assigned_user_id: assignedUserId,
+  };
+}
+
 export async function fetchCoupons(): Promise<Coupon[]> {
   const { data, error } = await requireSupabase().from('coupons')
-    .select('code, description, discount_type, percent_off, amount_off_paise, max_discount_paise, min_order_paise, is_active')
+    .select('id, code, description, discount_type, percent_off, amount_off_paise, max_discount_paise, min_order_paise, is_active, is_public, assigned_user_id')
     .order('created_at', { ascending: false });
   if (error) fail(error);
   return (data ?? []).map((c) => ({
-    code: c.code, description: c.description ?? '', isActive: c.is_active,
+    id: c.id,
+    code: c.code,
+    description: c.description ?? '',
+    isActive: c.is_active,
+    isPublic: c.is_public,
+    assignedUserId: c.assigned_user_id ?? null,
     discountType: c.discount_type === 'percentage' ? 'percentage' : 'flat',
     discountValue: c.discount_type === 'percentage' ? c.percent_off : toRupees(c.amount_off_paise),
     minOrderValue: toRupees(c.min_order_paise),
@@ -309,20 +340,69 @@ export async function fetchCoupons(): Promise<Coupon[]> {
 }
 
 export async function createCoupon(c: Coupon): Promise<void> {
-  const pct = c.discountType === 'percentage';
-  const { error } = await requireSupabase().from('coupons').insert({
-    code: c.code.trim().toUpperCase(), description: c.description || null,
-    discount_type: pct ? 'percentage' : 'fixed',
-    percent_off: pct ? Math.round(c.discountValue) : null, amount_off_paise: pct ? null : toPaise(c.discountValue),
-    max_discount_paise: c.maxDiscount ? toPaise(c.maxDiscount) : null, min_order_paise: toPaise(c.minOrderValue || 0),
-    is_active: c.isActive, is_public: true,
-  });
+  const { error } = await requireSupabase().from('coupons').insert(toCouponRow(c));
+  if (error) fail(error);
+}
+
+export async function updateCoupon(id: string, c: Coupon): Promise<void> {
+  const q = requireSupabase().from('coupons').update(toCouponRow(c));
+  const { error } = id ? await q.eq('id', id).select('id') : await q.eq('code', c.code).select('id');
+  if (error) fail(error);
+}
+
+export async function deleteCoupon(id: string | undefined, code: string): Promise<void> {
+  const q = requireSupabase().from('coupons').delete();
+  const { error } = id ? await q.eq('id', id) : await q.eq('code', code);
   if (error) fail(error);
 }
 
 export async function setCouponActive(code: string, active: boolean): Promise<void> {
   const { error } = await requireSupabase().from('coupons').update({ is_active: active }).eq('code', code).select('code');
   if (error) fail(error);
+}
+
+export async function searchCustomerAccounts(search = ''): Promise<CustomerAccountOption[]> {
+  const clean = search.trim().replace(/[%_,()]/g, '');
+  let q = requireSupabase()
+    .from('profiles')
+    .select('id, email, full_name, phone, role, is_active')
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (clean) {
+    q = q.or(`email.ilike.%${clean}%,full_name.ilike.%${clean}%,phone.ilike.%${clean}%`);
+  }
+  const { data, error } = await q;
+  if (error) fail(error);
+  return (data ?? []).map((p: any) => ({
+    id: p.id,
+    email: p.email ?? null,
+    fullName: p.full_name ?? null,
+    phone: p.phone ?? null,
+    role: p.role,
+    isActive: p.is_active,
+  }));
+}
+
+export async function fetchCustomerAccountsByIds(ids: string[]): Promise<Record<string, CustomerAccountOption>> {
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+  if (uniqueIds.length === 0) return {};
+  const { data, error } = await requireSupabase()
+    .from('profiles')
+    .select('id, email, full_name, phone, role, is_active')
+    .in('id', uniqueIds);
+  if (error) fail(error);
+  const map: Record<string, CustomerAccountOption> = {};
+  for (const p of (data ?? []) as any[]) {
+    map[p.id] = {
+      id: p.id,
+      email: p.email ?? null,
+      fullName: p.full_name ?? null,
+      phone: p.phone ?? null,
+      role: p.role,
+      isActive: p.is_active,
+    };
+  }
+  return map;
 }
 
 // Server-calculated price breakdown (also validates coupon, stock and PIN code).

@@ -217,6 +217,7 @@ export interface AdminDeliveryOrder {
 }
 
 export interface Coupon {
+  id?: string;
   code: string;
   discountType: 'percentage' | 'flat';
   discountValue: number;
@@ -224,6 +225,8 @@ export interface Coupon {
   maxDiscount?: number;
   description: string;
   isActive: boolean;
+  isPublic?: boolean;
+  assignedUserId?: string | null;
 }
 
 export interface InventoryMovementLog {
