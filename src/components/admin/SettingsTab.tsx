@@ -194,7 +194,7 @@ export const SettingsTab: React.FC = () => {
               rows={3}
               value={pincodesString}
               onChange={(e) => setPincodesString(e.target.value)}
-              placeholder="122001, 122002, 122018, 110001, 110016, 201301"
+              placeholder="211001"
               className="w-full px-3 py-2 border border-brand-border rounded-xl font-mono text-[11px] outline-none focus:border-brand-green"
             />
             <p className="text-[10px] text-brand-muted mt-1">

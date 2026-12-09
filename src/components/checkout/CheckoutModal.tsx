@@ -18,6 +18,7 @@ import { toRupees, newKey } from '../../services/store';
 import { fetchBestCouponDeliveryQuote, type ServerDeliveryQuote } from '../../services/delivery';
 import { formatDistanceKm } from '../../utils/deliveryPricing';
 import { CheckoutDeliverySection } from './CheckoutDeliverySection';
+import { checkoutAddress } from '../../utils/checkoutAddress';
 import { startCheckout, payWithRazorpay, verifyPayment } from '../../services/orders';
 import { supabase } from '../../lib/supabase';
 import { ProductLoadingAnimation } from '../common/ProductLoadingAnimation';
@@ -80,8 +81,8 @@ export const CheckoutModal: React.FC = () => {
 
   useEffect(() => {
     if (!userId) { setCustomer({...blankCustomer}); setStep(1); setAttempt(null); setQuote(null); return; }
-    if (isCheckoutOpen) { setCustomer(account.customer); setQuote(null); setPinConfirmed(account.customer.lat != null && account.customer.lng != null); }
-  }, [userId, isCheckoutOpen, account.data]);
+    if (isCheckoutOpen) { const filled=checkoutAddress(account.customer,deliveryLocation,Boolean(account.selected));setCustomer(filled); setQuote(null); setPinConfirmed(filled.lat != null && filled.lng != null); }
+  }, [userId, isCheckoutOpen, account.data, deliveryLocation]);
 
   // Server-calculated price + road-distance delivery breakdown for the review step.
   useEffect(() => {

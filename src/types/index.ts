@@ -90,6 +90,11 @@ export type OrderStatus =
 
 export type DeliveryLocationSource = 'gps' | 'map_pin' | 'manual';
 
+export interface DeliveryLocation extends Partial<CustomerDetails> {
+  address: string;
+  pincode: string;
+}
+
 export interface CustomerDetails {
   name: string;
   phone: string;

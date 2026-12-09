@@ -1,6 +1,6 @@
 // Free OpenStreetMap + Browser Geolocation + Configurable Geocoding Helpers.
 // Strict policy adherence:
-// - Never tracks customer GPS continuously or without explicit user click.
+// - One-shot GPS only: startup permission request or an explicit location button.
 // - Never runs keystroke autocomplete against public OSM Nominatim servers.
 // - Caches reverse-geocode results and enforces polite request intervals.
 
@@ -59,7 +59,7 @@ async function waitNominatimPoliteGap(): Promise<void> {
 }
 
 /**
- * Customer-authorized one-shot GPS lookup. Only call directly inside a user click handler.
+ * One-shot GPS lookup, subject to browser permission. Never watches location.
  */
 export function requestBrowserLocation(timeoutMs = 10000): Promise<BrowserGpsResult> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {

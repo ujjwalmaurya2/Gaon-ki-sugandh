@@ -12,7 +12,7 @@ export const PREVIEW_SETTINGS: StoreSettings = {
   freeDeliveryThreshold: 499,
   handlingFee: 5,
   minimumOrderValue: 99,
-  serviceablePincodes: ['122001', '122002', '122018', '122051', '110001', '110016', '110070', '201301', '560001', '400001'],
+  serviceablePincodes: ['211001'],
   estimatedDeliveryTime: '15-20 Mins',
   currencySymbol: '₹',
   promoBannerText: 'A War Against Adulteration. A Commitment to Better Food Choices.',

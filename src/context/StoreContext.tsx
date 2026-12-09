@@ -11,7 +11,8 @@ import {
   CategoryId,
   OfflineSale,
   BumperOffer,
-  DeliverySettings
+  DeliverySettings,
+  DeliveryLocation
 } from '../types';
 import { DEFAULT_DELIVERY_SETTINGS } from '../utils/deliveryPricing';
 import * as deliveryApi from '../services/delivery';
@@ -101,8 +102,8 @@ interface StoreContextType {
   notifications: WhatsAppNotification[];
 
   // Delivery & Location
-  deliveryLocation: { address: string; pincode: string };
-  setDeliveryLocation: (loc: { address: string; pincode: string }) => void;
+  deliveryLocation: DeliveryLocation;
+  setDeliveryLocation: (loc: DeliveryLocation) => void;
   isPincodeServiceable: (pincode: string) => boolean;
 
   // Auth
@@ -201,7 +202,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [settings, setSettings] = useState<StoreSettings>(EMPTY_SETTINGS);
   const [deliverySettings, setDeliverySettings] = useState<DeliverySettings>(DEFAULT_DELIVERY_SETTINGS);
-  const [deliveryLocation, setDeliveryLocation] = useState<{ address: string; pincode: string }>(() => {
+  const [deliveryLocation, setDeliveryLocation] = useState<DeliveryLocation>(() => {
     try {
       const preference = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCATION) || '');
       return { address: '', pincode: typeof preference.pincode === 'string' ? preference.pincode : '' };
