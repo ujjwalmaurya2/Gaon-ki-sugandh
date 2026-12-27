@@ -53,7 +53,7 @@ export const CartDrawer: React.FC = () => {
   const [retry, setRetry] = useState(0);
   const currentSelection = userId && selection?.key === requestKey ? selection : null;
   const bestCoupon = currentSelection?.value;
-  const couponInput = couponDraft?.key === requestKey ? couponDraft.value : '';
+  const couponInput = couponDraft?.key === requestKey ? couponDraft.value : (bestCoupon?.coupon_code ?? '');
   const checkingCoupon = Boolean(userId && cart.length && !currentSelection);
 
   useEffect(() => {
@@ -92,8 +92,15 @@ export const CartDrawer: React.FC = () => {
   const deliveryFee = cartTotal >= settings.freeDeliveryThreshold ? 0 : settings.deliveryFee;
   const handlingFee = settings.handlingFee;
 
-  // Coupon discount
-  const couponDiscount = (bestCoupon?.coupon_discount_paise ?? 0) / 100;
+  const guestCouponDiscount = (() => {
+    if (userId || !appliedCoupon || !appliedCoupon.isActive || cartTotal < appliedCoupon.minOrderValue) return 0;
+    if (appliedCoupon.discountType === 'flat') return Math.min(appliedCoupon.discountValue, cartTotal);
+    const pct = (cartTotal * appliedCoupon.discountValue) / 100;
+    return appliedCoupon.maxDiscount ? Math.min(pct, appliedCoupon.maxDiscount) : pct;
+  })();
+
+  // Coupon discount (authoritative server best-coupon for signed-in users; estimated preview for guests)
+  const couponDiscount = userId ? (bestCoupon?.coupon_discount_paise ?? 0) / 100 : guestCouponDiscount;
 
   const finalPayable = Math.max(0, cartTotal + deliveryFee + handlingFee - couponDiscount);
   const totalSavingsWithCoupon = cartSavings + couponDiscount + (cartTotal >= settings.freeDeliveryThreshold ? settings.deliveryFee : 0);
@@ -103,42 +110,49 @@ export const CartDrawer: React.FC = () => {
 
   const handleApplyCoupon = async (code: string) => {
     setCouponErrorState(null);
-    const local = validateCouponLocally(code, coupons, cartTotal, profile?.id);
+    const cleanCode = code.trim().toUpperCase();
+    const local = validateCouponLocally(cleanCode, coupons, cartTotal, profile?.id);
     if (local.status === 'invalid') {
       setCouponErrorState({ key: cartStateKey, message: local.message });
       return;
     }
+
+    // Signed-in users: ALWAYS verify the exact entered code with the server (catches already-used
+    // usage_limit_per_customer, product/category targets, expiry, and private codes).
+    if (userId) {
+      setIsCheckingEnteredCoupon(true);
+      try {
+        await quoteOrder(items, cleanCode, null);
+        const res = applyCoupon(cleanCode, { serverVerified: local.status === 'unknown' });
+        if (!res.success) {
+          setCouponErrorState({ key: cartStateKey, message: res.message });
+          return;
+        }
+        setCouponDraft(null);
+        celebrateCoupon(userId, cleanCode, true);
+      } catch (error) {
+        setCouponErrorState({
+          key: cartStateKey,
+          message: error instanceof Error ? error.message : `Coupon ${cleanCode} is not valid.`,
+        });
+      } finally {
+        setIsCheckingEnteredCoupon(false);
+      }
+      return;
+    }
+
+    // Guest session: validate against loaded public coupons and celebrate valid selection.
     if (local.status === 'valid') {
       const res = applyCoupon(local.coupon.code);
       if (!res.success) {
         setCouponErrorState({ key: cartStateKey, message: res.message });
       } else {
         setCouponDraft(null);
+        celebrateCoupon('guest', local.coupon.code, true);
       }
       return;
     }
-    // Unknown code: verify authoritatively with the server (supports private/hidden codes)
-    if (!userId) {
-      setCouponErrorState({ key: cartStateKey, message: `Coupon ${local.code} is invalid or not eligible for this cart.` });
-      return;
-    }
-    setIsCheckingEnteredCoupon(true);
-    try {
-      await quoteOrder(items, local.code, null);
-      const res = applyCoupon(local.code, { serverVerified: true });
-      if (!res.success) {
-        setCouponErrorState({ key: cartStateKey, message: res.message });
-      } else {
-        setCouponDraft(null);
-      }
-    } catch (error) {
-      setCouponErrorState({
-        key: cartStateKey,
-        message: error instanceof Error ? error.message : `Coupon ${local.code} is not valid.`,
-      });
-    } finally {
-      setIsCheckingEnteredCoupon(false);
-    }
+    setCouponErrorState({ key: cartStateKey, message: `Coupon ${local.code} is invalid or not eligible for this cart.` });
   };
 
   const handleProceedToCheckout = () => {
@@ -295,22 +309,32 @@ export const CartDrawer: React.FC = () => {
                 {/* Coupons Section */}
                 <div className="pt-1">
                   <span className="text-xs font-bold text-brand-dark block mb-2">Offers & Coupons</span>
-                  <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-brand-green/25 bg-emerald-50 p-3 text-xs text-brand-green">
-                    {!userId ? 'Sign in to automatically apply your best eligible coupon.' : checkingCoupon ? 'Finding your best eligible coupon…' : currentSelection?.error ? (
-                      <><span className="text-red-700">Could not check coupons: {currentSelection.error}</span> <button className="font-bold underline" onClick={() => { setSelection(null); setRetry(n => n + 1); }}>Retry</button></>
-                    ) : bestCoupon?.coupon_code ? (
-                      <><strong className="block">🎉 Best coupon applied · {bestCoupon.coupon_code}</strong><span>You save ₹{couponDiscount.toLocaleString('en-IN', { maximumFractionDigits: 2 })} automatically</span></>
-                    ) : 'No coupon is eligible for this cart right now. We’ll check again when your cart changes.'}
-                  </div>
-                  
+                  {(!userId || !appliedCoupon || appliedCoupon.code !== bestCoupon?.coupon_code) && (
+                    <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-brand-green/25 bg-emerald-50 p-3 text-xs text-brand-green">
+                      {!userId ? (
+                        appliedCoupon && guestCouponDiscount > 0 ? (
+                          <><strong className="block">🎉 Coupon {appliedCoupon.code} applied</strong><span>Estimated savings: ₹{guestCouponDiscount.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (finalized at checkout)</span></>
+                        ) : 'Sign in to automatically apply your best eligible coupon.'
+                      ) : checkingCoupon ? 'Finding your best eligible coupon…' : currentSelection?.error ? (
+                        <><span className="text-red-700">Could not check coupons: {currentSelection.error}</span> <button className="font-bold underline" onClick={() => { setSelection(null); setRetry(n => n + 1); }}>Retry</button></>
+                      ) : bestCoupon?.coupon_code ? (
+                        <><strong className="block">🎉 Best coupon applied · {bestCoupon.coupon_code}</strong><span>You save ₹{couponDiscount.toLocaleString('en-IN', { maximumFractionDigits: 2 })} automatically</span></>
+                      ) : 'No coupon is eligible for this cart right now. We’ll check again when your cart changes.'}
+                    </div>
+                  )}
+
                   {appliedCoupon && (
                     <div className="mb-2.5 p-3 bg-emerald-50 border border-brand-green rounded-xl flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <Tag className="w-4 h-4 text-brand-green shrink-0" />
                         <div className="min-w-0">
-                          <p className="text-xs font-black text-brand-green truncate">Applied code: {appliedCoupon.code}</p>
+                          <p className="text-xs font-black text-brand-green truncate">
+                            {bestCoupon?.coupon_code === appliedCoupon.code ? `🎉 Best coupon applied · ${appliedCoupon.code}` : `Applied code: ${appliedCoupon.code}`}
+                          </p>
                           <p className="text-[11px] text-emerald-800 truncate">
-                            {appliedCoupon.description || 'Verified discount applied to your cart.'}
+                            {bestCoupon?.coupon_code === appliedCoupon.code && couponDiscount > 0
+                              ? `You save ₹${couponDiscount.toLocaleString('en-IN', { maximumFractionDigits: 2 })} automatically`
+                              : appliedCoupon.description || 'Verified discount applied to your cart.'}
                           </p>
                         </div>
                       </div>

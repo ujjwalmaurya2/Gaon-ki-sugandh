@@ -3,9 +3,10 @@ import confetti from 'canvas-confetti';
 let lastCelebration: string | null = null;
 
 // Share this gate across cart and checkout so moving between them does not repeat the burst.
-export function celebrateCoupon(userId: string, code: string) {
+// Manual applies pass force=true so clicking Apply/pill always gives celebratory feedback.
+export function celebrateCoupon(userId: string, code: string, force = false) {
   const key = JSON.stringify([userId, code]);
-  if (lastCelebration === key) return;
+  if (!force && lastCelebration === key) return;
   lastCelebration = key;
   try {
     confetti({ particleCount: 65, spread: 75, origin: { y: 0.65 }, zIndex: 200,

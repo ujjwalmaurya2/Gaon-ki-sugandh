@@ -16,6 +16,7 @@ import {
 } from '../types';
 import { DEFAULT_DELIVERY_SETTINGS } from '../utils/deliveryPricing';
 import { isBelowMinimumOrder, validateCouponLocally } from '../utils/uiFixes';
+import { resetCouponCelebration } from '../utils/couponCelebration';
 import * as deliveryApi from '../services/delivery';
 import {
   parseNavFromQuery,
@@ -1108,6 +1109,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const clearCart = () => {
     setCart([]);
+    setAppliedCoupon(null);
+    resetCouponCelebration();
   };
 
   // Coupon pre-check for the cart display. Unknown codes are rejected unless the caller
@@ -1139,6 +1142,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
+    resetCouponCelebration();
     showToast('Coupon removed', 'info');
   };
 
