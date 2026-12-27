@@ -1,9 +1,604 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<?xml-stylesheet type="text/xsl" href="/sitemap.xsl"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://www.gaonkisugandh.in/</loc>
     <lastmod>2026-12-27</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/icons/icon-512.png</image:loc>
+      <image:title>Gaon Ki Sugandh — Civil Lines, Prayagraj</image:title>
+      <image:caption>Gaon Ki Sugandh traditional and natural Indian food store at 7/7, Lohia Marg, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/yellow-mustard-oil.webp</image:loc>
+      <image:title>Mustard Oil at Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Traditional edible oils available in Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/gud-jaggery.webp</image:loc>
+      <image:title>Desi Jaggery (Gud) at Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Traditional Gud, Khand and Boora in Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?category=oils</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/yellow-mustard-oil.webp</image:loc>
+      <image:title>Edible Oils in Prayagraj</image:title>
+      <image:caption>Til Oil, Alsi Oil, Groundnut Oil, Yellow Mustard Oil and Kali Mustard Oil at Gaon Ki Sugandh, Civil Lines, Prayagraj</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?category=dry-fruits</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/mamra-badaam.webp</image:loc>
+      <image:title>Dry Fruits &amp; Snacks in Prayagraj</image:title>
+      <image:caption>Mamra Badaam, Cashews, Walnuts, Anjeer, Khubani, Kishmish, Roasted Chana and Peanuts</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?category=sweeteners</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/gud-jaggery.webp</image:loc>
+      <image:title>Desi Jaggery (Gud), Khand &amp; Boora in Prayagraj</image:title>
+      <image:caption>Traditional Gud (Jaggery), Khand and Boora at Gaon Ki Sugandh, Prayagraj</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?category=dal</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/arhar-kauli-daal.webp</image:loc>
+      <image:title>Pulses &amp; Desi Daal in Prayagraj</image:title>
+      <image:caption>Arhar Kauli, Rajma, Arhar, Urad, Moong, Masoor, Chana Daal, Kabuli Chana and Matar Sabut</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?category=rice</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/basmati-gold.webp</image:loc>
+      <image:title>Rice Varieties in Prayagraj</image:title>
+      <image:caption>Basmati Gold, Kala Namak, Basmati Kitchen King, Basmati, Daftari and Sriram Rice</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?category=atta</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/sirohi-sharbati-wheat-aata.webp</image:loc>
+      <image:title>Traditional Flours &amp; Grains (Jaivik Aata) in Prayagraj</image:title>
+      <image:caption>Sattu, Besan, Chana Aata, Ragi, Jwar, Bajra, Multigrain, Jau, Makka and Wheat Aata</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?category=hing-digestives</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/hathras-hing-10g.webp</image:loc>
+      <image:title>Hathras Hing &amp; Digestives in Prayagraj</image:title>
+      <image:caption>Hathras Hing (10 g &amp; 5 g packs) and Hingvati digestive packs</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?category=spices</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=sattu-aata</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/sattu-aata.webp</image:loc>
+      <image:title>Sattu Aata (सत्तू आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Sattu Aata from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=besan</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/besan.webp</image:loc>
+      <image:title>Besan (बेसन) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Besan from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=chana-aata</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/chana-aata.webp</image:loc>
+      <image:title>Chana Aata (चना आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Chana Aata from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=ragi</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/ragi.webp</image:loc>
+      <image:title>Ragi (रागी आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Ragi from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=jwar</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/jwar.webp</image:loc>
+      <image:title>Jwar (ज्वार आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Jwar from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=bajra</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/bajra.webp</image:loc>
+      <image:title>Bajra (बाजरा आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Bajra from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=multigrain-aata</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/multigrain-aata.webp</image:loc>
+      <image:title>Multigrain Aata (मल्टीग्रेन आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Multigrain Aata from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=jau-barley</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/jau-barley.webp</image:loc>
+      <image:title>Jau (Barley) (जौ आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Jau (Barley) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=makka-maize</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/makka-maize.webp</image:loc>
+      <image:title>Makka (Maize) (मक्का आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Makka (Maize) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=sirohi-sharbati-wheat-aata</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/sirohi-sharbati-wheat-aata.webp</image:loc>
+      <image:title>Sirohi Sharbati Wheat Aata (सिरोही शरबती गेहूँ आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Sirohi Sharbati Wheat Aata from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=k68-wheat-aata</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/k68-wheat-aata.webp</image:loc>
+      <image:title>K68 Wheat Aata (के68 गेहूँ आटा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy K68 Wheat Aata from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=arhar-kauli-daal</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/arhar-kauli-daal.webp</image:loc>
+      <image:title>Arhar Kauli Daal (अरहर कौली दाल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Arhar Kauli Daal from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=rajma</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/rajma.webp</image:loc>
+      <image:title>Rajma (राजमा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Rajma from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=arhar-daal</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/arhar-daal.webp</image:loc>
+      <image:title>Arhar Daal (अरहर दाल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Arhar Daal from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=urad-daal</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/urad-daal.webp</image:loc>
+      <image:title>Urad (उड़द दाल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Urad from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=moong-daal</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/moong-daal.webp</image:loc>
+      <image:title>Moong Daal (Chilka &amp; Dhuli) (मूंग दाल (छिलका व धुली)) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Moong Daal (Chilka &amp; Dhuli) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=masoor-daal</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/masoor-daal.webp</image:loc>
+      <image:title>Masoor (Kali &amp; Laal) (मसूर दाल (काली व लाल)) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Masoor (Kali &amp; Laal) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=chana-daal</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/chana-daal.webp</image:loc>
+      <image:title>Chana Daal (चना दाल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Chana Daal from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=kabuli-chana</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/kabuli-chana.webp</image:loc>
+      <image:title>Kabuli Chana (काबुली चना) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Kabuli Chana from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=matar-sabut</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/matar-sabut.webp</image:loc>
+      <image:title>Matar Sabut (साबुत मटर) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Matar Sabut from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=mamra-badaam</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/mamra-badaam.webp</image:loc>
+      <image:title>Mamra Badaam (Almonds) (मामरा बादाम) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Mamra Badaam (Almonds) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=cashew-nuts</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/cashew-nuts.webp</image:loc>
+      <image:title>Cashew Nuts (Kaju) (काजू) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Cashew Nuts (Kaju) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=walnut-akhrot</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/walnut-akhrot.webp</image:loc>
+      <image:title>Walnut (Akhrot) (अखरोट) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Walnut (Akhrot) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=anjeer-figs</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/anjeer-figs.webp</image:loc>
+      <image:title>Anjeer (Dried Figs) (अंजीर) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Anjeer (Dried Figs) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=khubani-apricots</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/khubani-apricots.webp</image:loc>
+      <image:title>Khubani (Dried Apricots) (खुबानी) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Khubani (Dried Apricots) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=kishmish-raisins</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/kishmish-raisins.webp</image:loc>
+      <image:title>Kishmish (Raisins) (किशमिश) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Kishmish (Raisins) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=roasted-chana</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/roasted-chana.webp</image:loc>
+      <image:title>Roasted Chana (भुना चना) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Roasted Chana from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=moongfali-peanuts</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/moongfali-peanuts.webp</image:loc>
+      <image:title>Moongfali (Peanuts) (मूंगफली) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Moongfali (Peanuts) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=hathras-hing-10g</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/hathras-hing-10g.webp</image:loc>
+      <image:title>Hathras Hing (10 g Grades) (हाथरस हींग (10 ग्राम)) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Hathras Hing (10 g Grades) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=hathras-hing-5g</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/hathras-hing-5g.webp</image:loc>
+      <image:title>Hathras Hing (5 g Pack) (हाथरस हींग (5 ग्राम)) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Hathras Hing (5 g Pack) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=hingvati</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/hingvati.webp</image:loc>
+      <image:title>Hingvati (हींगवटी) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Hingvati from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=til-oil</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/til-oil.webp</image:loc>
+      <image:title>Til Oil (Sesame Oil) (तिल का तेल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Til Oil (Sesame Oil) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=alsi-oil</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/alsi-oil.webp</image:loc>
+      <image:title>Alsi Oil (Flaxseed Oil) (अलसी का तेल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Alsi Oil (Flaxseed Oil) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=groundnut-oil</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/groundnut-oil.webp</image:loc>
+      <image:title>Groundnut Oil (मूंगफली का तेल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Groundnut Oil from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=yellow-mustard-oil</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/yellow-mustard-oil.webp</image:loc>
+      <image:title>Yellow Mustard Oil (पीली सरसों का तेल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Yellow Mustard Oil from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=kali-mustard-oil</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/kali-mustard-oil.webp</image:loc>
+      <image:title>Kali Mustard Oil (काली सरसों का तेल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Kali Mustard Oil from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=basmati-gold</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/basmati-gold.webp</image:loc>
+      <image:title>Basmati Gold (बासमती गोल्ड) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Basmati Gold from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=kala-namak-rice</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/kala-namak-rice.webp</image:loc>
+      <image:title>Kala Namak Rice (काला नमक चावल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Kala Namak Rice from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=basmati-kitchen-king</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/basmati-kitchen-king.webp</image:loc>
+      <image:title>Basmati Kitchen King (बासमती किचन किंग) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Basmati Kitchen King from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=basmati-rice</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/basmati-rice.webp</image:loc>
+      <image:title>Basmati (बासमती चावल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Basmati from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=rice-daftari</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/rice-daftari.webp</image:loc>
+      <image:title>Rice Daftari (चावल दफ्तरी) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Rice Daftari from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=sriram-rice</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/sriram-rice.webp</image:loc>
+      <image:title>Sriram Rice (श्रीराम चावल) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Sriram Rice from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=khand</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/khand.webp</image:loc>
+      <image:title>Khand (देसी खांड) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Khand from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=boora</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/boora.webp</image:loc>
+      <image:title>Boora (बूरा) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Boora from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.gaonkisugandh.in/?product=gud-jaggery</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.gaonkisugandh.in/products/gud-jaggery.webp</image:loc>
+      <image:title>Gud (Jaggery) (गुड़) — Gaon Ki Sugandh Prayagraj</image:title>
+      <image:caption>Buy Gud (Jaggery) from Gaon Ki Sugandh, Civil Lines, Prayagraj.</image:caption>
+    </image:image>
   </url>
 </urlset>

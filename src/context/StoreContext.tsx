@@ -21,6 +21,8 @@ import {
   serializeNavToQuery,
   NavigationParams
 } from '../utils/navigation';
+import { CATEGORIES } from '../data/mockData';
+import { updateDocumentSeo } from '../utils/seo';
 import { supabase, publicSupabase } from '../lib/supabase';
 import { readCatalogue, savePublicCatalogue, setCatalogueStale, staleCatalogue } from '../pwa/catalogueCache';
 import {
@@ -230,7 +232,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [searchQuery, setSearchQueryState] = useState(initialNav.q);
   const [selectedProductForDetail, setSelectedProductForDetailState] = useState<Product | null>(() => {
     if (initialNav.productId) {
-      return products.find((p) => p.id === initialNav.productId) || null;
+      return products.find((p) => p.id === initialNav.productId || p.slug === initialNav.productId) || null;
     }
     return null;
   });
@@ -256,7 +258,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       view: activeView,
       category: selectedCategory,
       q: searchQuery,
-      productId: selectedProductForDetail?.id || null,
+      productId: selectedProductForDetail?.slug || selectedProductForDetail?.id || null,
       cart: isCartOpen,
       checkout: isCheckoutOpen,
       trackingId: trackingOrderId,
@@ -326,7 +328,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       searchQueryRef.current = params.q;
 
       if (params.productId) {
-        const found = productsRef.current.find((p) => p.id === params.productId) || null;
+        const found = productsRef.current.find((p) => p.id === params.productId || p.slug === params.productId) || null;
         setSelectedProductForDetailState(found);
       } else {
         setSelectedProductForDetailState(null);
@@ -409,7 +411,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setSelectedProductForDetailState(product);
       const nextParams: NavigationParams = {
         ...getCurrentParams(),
-        productId: product.id,
+        productId: product.slug || product.id,
       };
       navIndexRef.current += 1;
       window.history.pushState(
@@ -920,13 +922,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (changed) showToast('Your cart was updated to current prices and availability', 'info');
   }, [catalogueStatus, products, showToast]);
 
-  // Product deep link (?product=) resolves once the catalogue has loaded.
+  // Product deep link (?product=) resolves both UUID and slug once the catalogue has loaded.
   useEffect(() => {
     if (initialNav.productId && !selectedProductForDetail && catalogueStatus === 'ready') {
-      const p = products.find((x) => x.id === initialNav.productId);
+      const p = products.find((x) => x.id === initialNav.productId || x.slug === initialNav.productId);
       if (p) setSelectedProductForDetailState(p);
     }
   }, [catalogueStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep page title, canonical URL, OG/Twitter tags and robots directives in sync with route state.
+  useEffect(() => {
+    const activeCat =
+      selectedCategory !== 'all' ? CATEGORIES.find((c) => c.id === selectedCategory) || null : null;
+    updateDocumentSeo({
+      activeView,
+      selectedCategory: activeCat,
+      selectedProduct: selectedProductForDetail,
+      searchQuery,
+    });
+  }, [activeView, selectedCategory, selectedProductForDetail, searchQuery]);
 
   const signOut = useCallback(async () => {
     await authSignOut();

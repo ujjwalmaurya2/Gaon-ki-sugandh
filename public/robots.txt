@@ -1,4 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /*?view=admin
+Disallow: /*?view=orders
+Disallow: /*?cart=
+Disallow: /*?checkout=
+Disallow: /*?tracking=
+Disallow: /*?location=
+Disallow: /*?q=
 
 Sitemap: https://www.gaonkisugandh.in/sitemap.xml
