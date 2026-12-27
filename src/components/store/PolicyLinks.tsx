@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchBusinessSettings, type BusinessSettings } from '../../services/business';
-const policies = [['terms', 'Terms & conditions'], ['privacy', 'Privacy policy'], ['refunds', 'Returns & refunds'], ['shipping', 'Shipping & delivery']] as const;
+const policies = [['terms', 'Terms & conditions'], ['privacy', 'Privacy policy'], ['shipping', 'Shipping & delivery']] as const;
 type Policy = typeof policies[number][0];
 export function PolicyLinks() {
   const [settings, setSettings] = useState<BusinessSettings | null>(null), [open, setOpen] = useState<Policy | null>(null);

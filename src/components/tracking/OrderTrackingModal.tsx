@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { OrderStatus } from '../../types';
 import { useOrderUpdates } from '../../hooks/useOrderUpdates';
-import { fetchTrackedOrder, cancelOrder as cancelSavedOrder } from '../../services/orders';
+import { fetchTrackedOrder } from '../../services/orders';
 import { 
   X, 
   CheckCircle2, 
@@ -32,7 +32,6 @@ export const OrderTrackingModal: React.FC = () => {
   } = useStore();
 
   const [searchIdInput, setSearchIdInput] = useState('');
-  const [cancelling, setCancelling] = useState(false);
   const { data: currentOrder, loading, error, refresh } = useOrderUpdates(
     trackingOrderId && userId ? JSON.stringify([userId, trackingOrderId, isStaff]) : null,
     () => fetchTrackedOrder(products, trackingOrderId!, userId!, isStaff),
@@ -41,10 +40,10 @@ export const OrderTrackingModal: React.FC = () => {
     if (!trackingOrderId) return;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !cancelling) setTrackingOrderId(null); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setTrackingOrderId(null); };
     window.addEventListener('keydown', escape);
     return () => { document.body.style.overflow = overflow; window.removeEventListener('keydown', escape); };
-  }, [trackingOrderId, cancelling, setTrackingOrderId]);
+  }, [trackingOrderId, setTrackingOrderId]);
 
   if (!trackingOrderId) return null;
 
@@ -160,19 +159,6 @@ export const OrderTrackingModal: React.FC = () => {
                 If money was deducted, this updates automatically within a few minutes.
                 {currentOrder.reservationExpiresAt && ` Unpaid items are held until ${new Date(currentOrder.reservationExpiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`}
               </p>
-              <button
-                disabled={cancelling}
-                onClick={async () => {
-                  if (!currentOrder.dbId || !confirm('Cancel this unpaid order?')) return;
-                  setCancelling(true);
-                  try { await cancelSavedOrder(currentOrder.dbId, 'Cancelled by customer before payment'); refresh(); showToast('Order cancelled', 'success'); }
-                  catch (error) { showToast(error instanceof Error ? error.message : 'Could not cancel order', 'error'); }
-                  finally { setCancelling(false); }
-                }}
-                className="px-3 py-1.5 bg-white border border-amber-300 rounded-lg font-bold text-[11px]"
-              >
-                Cancel unpaid order
-              </button>
             </div>
           )}
 
@@ -183,7 +169,7 @@ export const OrderTrackingModal: React.FC = () => {
               <p className="font-bold">Payment was not completed in time, so this order was released.</p>
               <p className="text-[11px] mt-0.5">
                 {currentOrder.paymentStatus === 'Paid'
-                  ? 'Your payment arrived late; the store will contact you or refund it.'
+                  ? 'Your payment arrived late; please contact the store for assistance.'
                   : 'No money was taken for this order. You can order again anytime.'}
               </p>
             </div>
@@ -227,7 +213,6 @@ export const OrderTrackingModal: React.FC = () => {
                 <p className="font-bold">This order was cancelled.</p>
                 <p className="text-[11px] text-red-700 mt-0.5">
                   Payment status: {currentOrder.paymentStatus}.
-                  {currentOrder.paymentStatus === 'Paid' && ' A refund will be issued to your original payment method.'}
                 </p>
               </div>
             </div>
