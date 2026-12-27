@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Product } from '../../types';
 import { useStore } from '../../context/StoreContext';
-import { Plus, Minus, Clock, ChevronDown } from 'lucide-react';
+import { Plus, Minus, Clock } from 'lucide-react';
 import { ProductImageFrame } from './ProductImageFrame';
 import { ProductPrice } from './ProductPrice';
 
@@ -113,22 +113,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             {product.variants.length > 1 ? (
               <div 
                 onClick={(e) => e.stopPropagation()} 
-                className="relative rounded-xl border border-brand-green/25 bg-brand-greenLight/65 px-2.5 pt-1.5 pb-1"
+                className="rounded-xl border border-brand-green/25 bg-brand-greenLight/65 px-2.5 pt-1.5 pb-1"
               >
                 <span className="block text-[9px] font-bold text-brand-greenDark mb-0.5">Choose pack size</span>
                 <select
                   aria-label={'Pack size for ' + product.name}
                   value={currentVariant.id}
                   onChange={(e) => setSelectedVariantId(e.target.value)}
-                  className="w-full bg-transparent border-0 rounded-md text-[11px] font-bold text-brand-greenDark py-1 appearance-none outline-none focus-visible:ring-2 focus-visible:ring-brand-green cursor-pointer pr-5"
+                  className="w-full min-w-0 bg-transparent border-0 rounded-md text-[11px] font-bold text-brand-greenDark py-1 pr-1 outline-none focus-visible:ring-2 focus-visible:ring-brand-green cursor-pointer"
                 >
                   {product.variants.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.name} — ₹{v.sellingPrice}
+                      {v.name.includes('₹') ? v.name : `${v.name} — ₹${v.sellingPrice}`}
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-brand-green absolute right-2.5 bottom-2.5 pointer-events-none" />
               </div>
             ) : (
               <span className="inline-block text-[11px] font-semibold text-brand-muted bg-brand-bg px-2 py-0.5 rounded border border-brand-border">

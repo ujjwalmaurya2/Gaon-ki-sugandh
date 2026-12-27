@@ -12,6 +12,7 @@ import {
   IndianRupee,
 } from 'lucide-react';
 import { CopyCoordsButton } from '../delivery/CopyCoordsButton';
+import { formatLocationSourceLabel } from '../../utils/uiFixes';
 import { useStore } from '../../context/StoreContext';
 import type { AdminDeliveryOrder, OrderStatus } from '../../types';
 import { fetchAdminDeliveryOrders } from '../../services/delivery';
@@ -201,14 +202,15 @@ export const DeliveryTab: React.FC = () => {
       </div>
 
       {/* Filters Bar */}
-      <div className="p-3.5 bg-white rounded-2xl border border-brand-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 shadow-xs">
-        <div className="relative">
+      <div className="p-3.5 bg-white rounded-2xl border border-brand-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 shadow-xs">
+        <div className="relative lg:col-span-2">
           <Search className="w-3.5 h-3.5 text-brand-muted absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Order #, Name, Phone, PIN..."
+            placeholder="Search order, name, phone"
+            aria-label="Search delivery orders"
             className="w-full pl-8 pr-3 py-2 border border-brand-border rounded-xl outline-none focus:border-brand-green"
           />
         </div>
@@ -337,9 +339,14 @@ export const DeliveryTab: React.FC = () => {
                   )}
                   {selected.deliveryLat != null && selected.deliveryLng != null && (
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                      <div className="text-[10px] font-mono text-brand-muted">
-                        Coords: {selected.deliveryLat.toFixed(5)}, {selected.deliveryLng.toFixed(5)} (
-                        {selected.deliveryLocationSource ?? 'pin'})
+                      <div className="text-[10px] font-mono text-brand-muted flex items-center gap-1.5 flex-wrap">
+                        <span>
+                          Coords: {selected.deliveryLat.toFixed(5)}, {selected.deliveryLng.toFixed(5)}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-brand-green font-sans font-bold text-[9px]">
+                          <MapPin className="w-2.5 h-2.5 shrink-0" />
+                          {formatLocationSourceLabel(selected.deliveryLocationSource)}
+                        </span>
                       </div>
                       <CopyCoordsButton
                         lat={selected.deliveryLat}

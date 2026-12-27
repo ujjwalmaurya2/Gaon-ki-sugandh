@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { CATEGORIES } from '../../data/mockData';
 import { ProductImageFrame } from './ProductImageFrame';
@@ -24,6 +24,8 @@ export const ProductDetailModal: React.FC = () => {
   } = useStore();
 
   const product = selectedProductForDetail;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
 
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
     product?.variants[0]?.id || ''
@@ -32,6 +34,46 @@ export const ProductDetailModal: React.FC = () => {
   useEffect(() => {
     setSelectedVariantId(product?.variants[0]?.id || '');
   }, [product?.id]);
+
+  // Accessible dialog: lock scroll, trap Tab focus, close on Escape, restore opener focus.
+  useEffect(() => {
+    if (!product) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeBtnRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSelectedProductForDetail(null);
+        return;
+      }
+      if (event.key !== 'Tab' || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      opener?.focus?.();
+    };
+  }, [product, setSelectedProductForDetail]);
 
   if (!product) return null;
 
@@ -60,27 +102,33 @@ export const ProductDetailModal: React.FC = () => {
   return (
     <div
       onClick={() => setSelectedProductForDetail(null)}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm overflow-y-auto animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in"
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="product-detail-title"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-brand-border my-auto"
+        className="bg-white rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[92dvh] sm:max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl border border-brand-border"
       >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-brand-border flex items-center justify-between bg-brand-bg">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-brand-green bg-brand-greenLight px-2 py-0.5 rounded">
+        <div className="px-4 sm:px-5 py-3 border-b border-brand-border flex items-center justify-between bg-brand-bg shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs font-black uppercase tracking-wider text-brand-green bg-brand-greenLight px-2 py-0.5 rounded truncate">
               {categoryInfo?.name ?? product.category}
             </span>
             {product.origin && (
-              <span className="text-xs font-semibold text-brand-muted hidden sm:inline">
+              <span className="text-xs font-semibold text-brand-muted hidden sm:inline truncate">
                 {product.origin}
               </span>
             )}
           </div>
           <button
+            ref={closeBtnRef}
+            type="button"
             onClick={() => setSelectedProductForDetail(null)}
-            className="w-8 h-8 rounded-full hover:bg-gray-200 flex items-center justify-center text-brand-muted transition-colors"
+            className="w-9 h-9 rounded-full hover:bg-gray-200 flex items-center justify-center text-brand-muted transition-colors shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-green"
             aria-label="Close product details"
           >
             <X className="w-5 h-5" />
@@ -88,11 +136,11 @@ export const ProductDetailModal: React.FC = () => {
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 sm:p-6 max-h-[78vh] overflow-y-auto space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
             {/* Left Column: Image & Brand Note */}
             <div>
-              <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-white border border-brand-border p-4 flex items-center justify-center">
+              <div className="relative aspect-[4/3] sm:aspect-square w-full rounded-2xl overflow-hidden bg-white border border-brand-border p-3 sm:p-4 flex items-center justify-center">
                 <ProductImageFrame product={product} className="w-full h-full object-contain" />
                 {discountPercent > 0 && (
                   <div className="absolute top-2 left-2 bg-brand-yellow text-brand-dark text-xs font-black px-2 py-1 rounded-md shadow-xs">
@@ -105,9 +153,9 @@ export const ProductDetailModal: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-4 p-3 bg-brand-bg rounded-xl border border-brand-border space-y-1 text-xs text-brand-muted">
+              <div className="mt-3 p-3 bg-brand-bg rounded-xl border border-brand-border space-y-1 text-xs text-brand-muted">
                 <div className="flex items-center gap-2 text-brand-dark font-bold">
-                  <ShieldCheck className="w-4 h-4 text-brand-green" />
+                  <ShieldCheck className="w-4 h-4 text-brand-green shrink-0" />
                   <span>Gaon Ki Sugandh — Milawat Ke Khilaf Jang</span>
                 </div>
                 {product.description && (
@@ -118,10 +166,10 @@ export const ProductDetailModal: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Column: Title, Pack Size Variants & Purchase Actions */}
-            <div className="flex flex-col justify-between space-y-4">
+            {/* Right Column: Title, Pack Size Variants & Stock Details */}
+            <div className="flex flex-col justify-start space-y-4">
               <div>
-                <h2 className="text-lg sm:text-xl font-black text-brand-dark leading-snug">
+                <h2 id="product-detail-title" className="text-lg sm:text-xl font-black text-brand-dark leading-snug">
                   {product.name}
                 </h2>
                 {product.hindiName && (
@@ -177,49 +225,6 @@ export const ProductDetailModal: React.FC = () => {
                     </span>
                   </div>
                 </div>
-              </div>
-
-              {/* Bottom Price & Add Action */}
-              <div className="pt-3 border-t border-brand-border space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <ProductPrice product={product} variant={currentVariant} />
-
-                  {isOutOfStock ? (
-                    <button
-                      disabled
-                      className="px-5 py-3 bg-gray-200 text-gray-500 rounded-xl text-xs font-bold cursor-not-allowed"
-                    >
-                      Out of Stock
-                    </button>
-                  ) : cartQty > 0 ? (
-                    <div className="flex items-center bg-brand-green text-white rounded-xl overflow-hidden shadow-blinkit">
-                      <button
-                        onClick={() => updateCartQuantity(product.id, currentVariant.id, cartQty - 1)}
-                        className="w-10 h-10 flex items-center justify-center hover:bg-brand-greenDark active:scale-95 transition-all"
-                      >
-                        <Minus className="w-4 h-4 text-white" />
-                      </button>
-                      <span className="w-8 text-center text-sm font-black text-brand-yellow">
-                        {cartQty}
-                      </span>
-                      <button
-                        onClick={() => updateCartQuantity(product.id, currentVariant.id, cartQty + 1)}
-                        className="w-10 h-10 flex items-center justify-center hover:bg-brand-greenDark active:scale-95 transition-all"
-                      >
-                        <Plus className="w-4 h-4 text-white" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => addToCart(product, currentVariant.id, 1)}
-                      className="px-6 py-3 bg-brand-green hover:bg-brand-greenDark text-white rounded-xl text-xs sm:text-sm font-black shadow-blinkit transition-all flex items-center gap-2 active:scale-95"
-                    >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span>ADD TO CART</span>
-                    </button>
-                  )}
-                </div>
-
               </div>
             </div>
           </div>
@@ -306,6 +311,52 @@ export const ProductDetailModal: React.FC = () => {
               </section>
             )}
           </div>
+        </div>
+
+        {/* Sticky Purchase Footer — always visible on mobile and desktop */}
+        <div className="shrink-0 border-t border-brand-border bg-white px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
+          <ProductPrice product={product} variant={currentVariant} />
+
+          {isOutOfStock ? (
+            <button
+              type="button"
+              disabled
+              className="px-5 py-3 bg-gray-200 text-gray-500 rounded-xl text-xs font-bold cursor-not-allowed shrink-0"
+            >
+              Out of Stock
+            </button>
+          ) : cartQty > 0 ? (
+            <div className="flex items-center bg-brand-green text-white rounded-xl overflow-hidden shadow-blinkit shrink-0">
+              <button
+                type="button"
+                aria-label="Decrease quantity"
+                onClick={() => updateCartQuantity(product.id, currentVariant.id, cartQty - 1)}
+                className="w-10 h-10 flex items-center justify-center hover:bg-brand-greenDark active:scale-95 transition-all"
+              >
+                <Minus className="w-4 h-4 text-white" />
+              </button>
+              <span className="w-8 text-center text-sm font-black text-brand-yellow">
+                {cartQty}
+              </span>
+              <button
+                type="button"
+                aria-label="Increase quantity"
+                onClick={() => updateCartQuantity(product.id, currentVariant.id, cartQty + 1)}
+                className="w-10 h-10 flex items-center justify-center hover:bg-brand-greenDark active:scale-95 transition-all"
+              >
+                <Plus className="w-4 h-4 text-white" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => addToCart(product, currentVariant.id, 1)}
+              className="px-5 sm:px-6 py-3 bg-brand-green hover:bg-brand-greenDark text-white rounded-xl text-xs sm:text-sm font-black shadow-blinkit transition-all flex items-center gap-2 active:scale-95 shrink-0"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>ADD TO CART</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -191,7 +191,7 @@ export const CategoryScroll: React.FC = () => {
         <button
           id="desktop-cat-pill-all"
           onClick={() => setSelectedCategory('all')}
-          className={`flex flex-col items-center justify-between p-2.5 sm:p-3 rounded-2xl border transition-all shrink-0 flex-none snap-start w-[88px] xs:w-24 sm:w-28 text-center select-none group relative ${
+          className={`flex flex-col items-center justify-between p-2.5 sm:p-3 rounded-2xl border transition-all shrink-0 flex-none snap-start w-[96px] sm:w-[132px] text-center select-none group relative ${
             selectedCategory === 'all'
               ? 'border-brand-green bg-gradient-to-b from-brand-greenLight/80 to-white shadow-blinkit ring-1 ring-brand-green/30'
               : 'border-brand-border bg-white hover:border-brand-green/50 hover:shadow-soft'
@@ -206,7 +206,7 @@ export const CategoryScroll: React.FC = () => {
           </div>
 
           <div className="w-full min-w-0">
-            <span className={`text-[11px] sm:text-xs font-extrabold leading-tight block truncate w-full ${
+            <span className={`text-[11px] sm:text-xs font-extrabold leading-tight block line-clamp-2 w-full ${
               selectedCategory === 'all' ? 'text-brand-green font-black' : 'text-brand-dark'
             }`}>
               All Staples
@@ -226,7 +226,7 @@ export const CategoryScroll: React.FC = () => {
               key={cat.id}
               id={`desktop-cat-pill-${cat.id}`}
               onClick={() => setSelectedCategory(cat.id as CategoryId)}
-              className={`flex flex-col items-center justify-between p-2.5 sm:p-3 rounded-2xl border transition-all shrink-0 flex-none snap-start w-[88px] xs:w-24 sm:w-28 text-center select-none group relative ${
+              className={`flex flex-col items-center justify-between p-2.5 sm:p-3 rounded-2xl border transition-all shrink-0 flex-none snap-start w-[96px] sm:w-[132px] text-center select-none group relative ${
                 isSelected
                   ? 'border-brand-green bg-gradient-to-b from-brand-greenLight/80 to-white shadow-blinkit ring-1 ring-brand-green/30'
                   : 'border-brand-border bg-white hover:border-brand-green/50 hover:shadow-soft'
@@ -241,7 +241,7 @@ export const CategoryScroll: React.FC = () => {
               </div>
 
               <div className="w-full min-w-0">
-                <span className={`text-[11px] sm:text-xs font-extrabold leading-tight block truncate w-full ${
+                <span className={`text-[11px] sm:text-xs font-extrabold leading-tight block line-clamp-2 w-full ${
                   isSelected ? 'text-brand-green font-black' : 'text-brand-dark'
                 }`}>
                   {cat.name}

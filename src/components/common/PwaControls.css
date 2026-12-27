@@ -1,6 +1,7 @@
 .gks-network{position:relative;z-index:35;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff2c9;color:#624417;padding:8px 14px;font-size:11px;line-height:1.5}
 .gks-network svg{flex-shrink:0}.gks-app-tools{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(76px + env(safe-area-inset-bottom));z-index:28;max-width:min(280px,calc(100vw - 24px));animation:gks-tools-in .4s ease-out both}
 .gks-app-tools--cart{bottom:calc(158px + env(safe-area-inset-bottom))}.gks-app-tools__row{display:flex;gap:5px;align-items:center;justify-content:flex-end}
+@media(max-width:639px){.gks-app-tools--bell-only{display:none}.gks-app-settings{display:none}}
 .gks-install,.gks-app-settings{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;background:#163f2b;color:#fffcef;border:1px solid #ffffff50;border-radius:28px;padding:10px 16px;box-shadow:0 4px 18px #173e2820;font-size:12px;font-weight:700}
 .gks-app-settings{width:42px;padding:10px;background:#fffdf5;color:#174428;border-color:#d2dfcf}.gks-app-dismiss{padding:8px;background:#fffdf5;border-radius:50%;color:#36543a}.gks-app-update,.gks-notification-invite{border:1px solid #d5e2cf;background:#fffdf5;color:#24402b;padding:12px;border-radius:14px;margin-bottom:8px;font-size:12px;box-shadow:0 6px 20px #153c2814}
 .gks-app-update{display:flex;align-items:center;gap:14px}.gks-app-update button{display:flex;align-items:center;gap:4px;font-weight:700}.gks-notification-invite p{margin:5px 0 10px}.gks-notification-invite button{font-weight:700;margin-right:14px}

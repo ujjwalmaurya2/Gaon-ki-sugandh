@@ -15,6 +15,7 @@ import {
   DeliveryLocation
 } from '../types';
 import { DEFAULT_DELIVERY_SETTINGS } from '../utils/deliveryPricing';
+import { isBelowMinimumOrder, validateCouponLocally } from '../utils/uiFixes';
 import * as deliveryApi from '../services/delivery';
 import {
   parseNavFromQuery,
@@ -87,7 +88,7 @@ interface StoreContextType {
   // Coupons
   coupons: Coupon[];
   appliedCoupon: Coupon | null;
-  applyCoupon: (code: string) => { success: boolean; message: string };
+  applyCoupon: (code: string, options?: { serverVerified?: boolean }) => { success: boolean; message: string };
   removeCoupon: () => void;
   addCoupon: (coupon: Coupon) => Promise<boolean>;
   updateCoupon: (id: string, coupon: Coupon) => Promise<boolean>;
@@ -96,6 +97,7 @@ interface StoreContextType {
 
   // Settings
   settings: StoreSettings;
+  settingsLoaded: boolean;
   updateSettings: (newSettings: Partial<StoreSettings>) => Promise<void>;
   deliverySettings: DeliverySettings;
   updateDeliverySettings: (next: DeliverySettings) => Promise<void>;
@@ -203,6 +205,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [settings, setSettings] = useState<StoreSettings>(EMPTY_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [deliverySettings, setDeliverySettings] = useState<DeliverySettings>(DEFAULT_DELIVERY_SETTINGS);
   const [deliveryLocation, setDeliveryLocation] = useState<DeliveryLocation>(() => {
     try {
@@ -513,29 +516,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [getCurrentParams]);
 
-  // Direct, atomic transition from Cart to Checkout without history.back() race conditions
-  const proceedToCheckout = useCallback(() => {
-    if (isPopNavRef.current) {
-      setIsCartOpenState(false);
-      setIsCheckoutOpenState(true);
-      return;
-    }
-
-    setIsCartOpenState(false);
-    setIsCheckoutOpenState(true);
-    const nextParams: NavigationParams = {
-      ...getCurrentParams(),
-      cart: false,
-      checkout: true,
-    };
-    navIndexRef.current += 1;
-    window.history.pushState(
-      { ...nextParams, gks_nav: navIndexRef.current },
-      '',
-      serializeNavToQuery(nextParams)
-    );
-  }, [getCurrentParams]);
-
   // Direct, atomic transition from Checkout to Live Order Tracking
   const completeOrderAndTrack = useCallback((orderId: string) => {
     if (isPopNavRef.current) {
@@ -810,6 +790,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!supabase) {
       setAdminProducts(PREVIEW_PRODUCTS);
       setSettings(PREVIEW_SETTINGS);
+      setSettingsLoaded(true);
       setDeliverySettings(DEFAULT_DELIVERY_SETTINGS);
       setOffers(PREVIEW_OFFERS);
       setCoupons(PREVIEW_COUPONS);
@@ -826,6 +807,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setCatalogueStale(false);
       setAdminProducts(prods);
       setSettings(sett);
+      setSettingsLoaded(true);
       setDeliverySettings(delSett);
       setOffers(offs);
       setCoupons(coups);
@@ -1027,6 +1009,33 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const cartMrpTotal = cart.reduce((sum, item) => sum + item.mrp * item.quantity, 0);
   const cartSavings = Math.max(0, cartMrpTotal - cartTotal);
 
+  // Direct, atomic transition from Cart to Checkout without history.back() race conditions
+  const proceedToCheckout = useCallback(() => {
+    if (settingsLoaded && isBelowMinimumOrder(cartTotal, settings.minimumOrderValue)) {
+      showToast(`Minimum order value is ₹${settings.minimumOrderValue}. Add ₹${settings.minimumOrderValue - cartTotal} more to checkout.`, 'warning');
+      return;
+    }
+    if (isPopNavRef.current) {
+      setIsCartOpenState(false);
+      setIsCheckoutOpenState(true);
+      return;
+    }
+
+    setIsCartOpenState(false);
+    setIsCheckoutOpenState(true);
+    const nextParams: NavigationParams = {
+      ...getCurrentParams(),
+      cart: false,
+      checkout: true,
+    };
+    navIndexRef.current += 1;
+    window.history.pushState(
+      { ...nextParams, gks_nav: navIndexRef.current },
+      '',
+      serializeNavToQuery(nextParams)
+    );
+  }, [cartTotal, getCurrentParams, settings.minimumOrderValue, settingsLoaded, showToast]);
+
   // Cart Actions
   const addToCart = (product: Product, variantId?: string, qty: number = 1): boolean => {
     const variant = variantId
@@ -1101,25 +1110,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setCart([]);
   };
 
-  // Coupon pre-check for the cart display. Codes not listed publicly are accepted here and
-  // validated by the server quote at checkout (the only authoritative check).
-  const applyCoupon = (code: string): { success: boolean; message: string } => {
-    const cleanCode = code.trim().toUpperCase();
-    if (!/^[A-Z0-9]{3,30}$/.test(cleanCode)) return { success: false, message: 'Invalid coupon code' };
-    const found = coupons.find((c) => c.code.toUpperCase() === cleanCode);
-    if (found && !found.isActive) return { success: false, message: 'This coupon has expired or is inactive' };
-    if (found?.assignedUserId && found.assignedUserId !== profile?.id) {
-      return { success: false, message: `Coupon ${found.code} is assigned to another account` };
+  // Coupon pre-check for the cart display. Unknown codes are rejected unless the caller
+  // verified them with the server quote endpoint first (checkout still re-validates authoritatively).
+  const applyCoupon = (code: string, options?: { serverVerified?: boolean }): { success: boolean; message: string } => {
+    const check = validateCouponLocally(code, coupons, cartTotal, profile?.id);
+    if (check.status === 'invalid') {
+      return { success: false, message: check.message };
     }
-    if (found && cartTotal < found.minOrderValue) {
-      return { success: false, message: `Add ₹${found.minOrderValue - cartTotal} more to apply ${found.code}` };
+    if (check.status === 'unknown') {
+      if (!options?.serverVerified) {
+        return { success: false, message: `Coupon ${check.code} is invalid or not eligible for this cart.` };
+      }
+      setAppliedCoupon({
+        code: check.code,
+        discountType: 'flat',
+        discountValue: 0,
+        minOrderValue: 0,
+        isActive: true,
+        description: 'Discount verified with server',
+      });
+      showToast(`Coupon ${check.code} applied`, 'success');
+      return { success: true, message: `Applied ${check.code}` };
     }
-    setAppliedCoupon(found ?? {
-      code: cleanCode, discountType: 'flat', discountValue: 0, minOrderValue: 0, isActive: true,
-      description: 'Discount is calculated at checkout',
-    });
-    showToast(found ? `Coupon ${found.code} applied` : `Coupon ${cleanCode} will be verified at checkout`, 'success');
-    return { success: true, message: `Applied ${cleanCode}` };
+    setAppliedCoupon(check.coupon);
+    showToast(`Coupon ${check.coupon.code} applied`, 'success');
+    return { success: true, message: `Applied ${check.coupon.code}` };
   };
 
   const removeCoupon = () => {
@@ -1215,7 +1230,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         orders, refreshOrders, updateOrderStatus, cancelOrder, getOrderById,
         inventoryLogs, refreshInventoryLog, adjustStock, setExactStock,
         coupons, appliedCoupon, applyCoupon, removeCoupon, addCoupon, updateCoupon, deleteCoupon, toggleCouponActive,
-        settings, updateSettings, deliverySettings, updateDeliverySettings, notifications,
+        settings, settingsLoaded, updateSettings, deliverySettings, updateDeliverySettings, notifications,
         deliveryLocation, setDeliveryLocation, isPincodeServiceable,
         userId, profile, isStaff, isOwner, isSignInOpen, setIsSignInOpen, signOut,
         navigateBack, offlineSales,

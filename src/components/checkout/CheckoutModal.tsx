@@ -19,6 +19,7 @@ import { fetchBestCouponDeliveryQuote, type ServerDeliveryQuote } from '../../se
 import { formatDistanceKm } from '../../utils/deliveryPricing';
 import { CheckoutDeliverySection } from './CheckoutDeliverySection';
 import { checkoutAddress } from '../../utils/checkoutAddress';
+import { formatItemCount, isBelowMinimumOrder, popCheckoutStep, pushCheckoutStep } from '../../utils/uiFixes';
 import { startCheckout, payWithRazorpay, verifyPayment } from '../../services/orders';
 import { supabase } from '../../lib/supabase';
 import { ProductLoadingAnimation } from '../common/ProductLoadingAnimation';
@@ -33,8 +34,10 @@ export const CheckoutModal: React.FC = () => {
     isCheckoutOpen,
     setIsCheckoutOpen,
     cart,
+    cartTotal,
     appliedCoupon,
     settings,
+    settingsLoaded,
     deliverySettings,
     deliveryLocation,
     isPincodeServiceable,
@@ -49,6 +52,20 @@ export const CheckoutModal: React.FC = () => {
   } = useStore();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [stepHistory, setStepHistory] = useState<(1 | 2 | 3)[]>([1]);
+  const goToStep = (next: 1 | 2 | 3) => {
+    setStepHistory((prev) => pushCheckoutStep(prev, next));
+    setStep(next);
+  };
+  const goBackStep = () => {
+    const { prevStep, nextHistory } = popCheckoutStep(stepHistory);
+    if (prevStep === null) {
+      setIsCheckoutOpen(false);
+      return;
+    }
+    setStepHistory(nextHistory);
+    setStep(prevStep);
+  };
   const [customer, setCustomer] = useState<CustomerDetails>({
     name: '',
     phone: '',
@@ -80,7 +97,7 @@ export const CheckoutModal: React.FC = () => {
   const idempotencyKey = attempt?.fp === fingerprint ? attempt.key : null;
 
   useEffect(() => {
-    if (!userId) { setCustomer({...blankCustomer}); setStep(1); setAttempt(null); setQuote(null); return; }
+    if (!userId) { setCustomer({...blankCustomer}); setStep(1); setStepHistory([1]); setAttempt(null); setQuote(null); return; }
     if (isCheckoutOpen) { const filled=checkoutAddress(account.customer,deliveryLocation,Boolean(account.selected));setCustomer(filled); setQuote(null); setPinConfirmed(filled.lat != null && filled.lng != null); }
   }, [userId, isCheckoutOpen, account.data, deliveryLocation]);
 
@@ -174,6 +191,7 @@ export const CheckoutModal: React.FC = () => {
     catch (e) { showToast(`Details were not saved to your account: ${(e as Error).message}`, 'warning'); }
     finally { setSavingDetails(false); }
     setStep(next);
+    setStepHistory((prev) => pushCheckoutStep(prev, next));
   };
 
   const finishPaid = (orderNumber: string) => {
@@ -187,12 +205,19 @@ export const CheckoutModal: React.FC = () => {
     if (appliedCoupon) removeCoupon();
     setAttempt(null);
     setStep(1);
+    setStepHistory([1]);
     refreshCatalogue();
     refreshOrders().then(() => completeOrderAndTrack(orderNumber));
   };
 
   const handlePay = async () => {
     if (!navigator.onLine) { showToast('Reconnect to confirm current prices and complete your order. Your cart is saved.', 'warning'); return; }
+    if (settingsLoaded && isBelowMinimumOrder(cartTotal, settings.minimumOrderValue)) {
+      const msg = `Minimum order value is ₹${settings.minimumOrderValue}.`;
+      setPayMessage(msg);
+      showToast(msg, 'warning');
+      return;
+    }
     if (!quote || isQuoting || isPaying) return;
     const key = idempotencyKey ?? newKey();
     if (!idempotencyKey) setAttempt({ fp: fingerprint, key });
@@ -269,7 +294,7 @@ export const CheckoutModal: React.FC = () => {
         <div className="px-5 py-4 border-b border-brand-border bg-brand-bg flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => (step > 1 ? setStep((prev) => (prev - 1) as 1 | 2) : setIsCheckoutOpen(false))}
+              onClick={goBackStep}
               disabled={isPaying}
               className="w-8 h-8 rounded-full hover:bg-gray-200 flex items-center justify-center text-brand-muted transition-colors"
               aria-label={step > 1 ? 'Previous step' : 'Back to cart'}
@@ -410,7 +435,7 @@ export const CheckoutModal: React.FC = () => {
 
               <div className="p-3 bg-brand-bg rounded-xl border border-brand-border text-xs">
                 <span className="font-black text-brand-dark block mb-1">Delivering to:</span>
-                <button disabled={isPaying} onClick={() => { setQuote(null); setStep(2); }} className="float-right text-brand-green font-bold underline">Change / edit address</button>
+                <button disabled={isPaying} onClick={() => { setQuote(null); goToStep(2); }} className="float-right text-brand-green font-bold underline">Change / edit address</button>
                 <p className="text-brand-dark font-medium">{customer.name} • +91 {customer.phone}</p>
                 <p className="text-brand-muted">
                   {[customer.addressLine1, customer.addressLine2, customer.landmark, customer.city, customer.state].filter(Boolean).join(', ')} ({customer.pincode})
@@ -552,7 +577,7 @@ export const CheckoutModal: React.FC = () => {
           <div className="text-left">
             <span className="text-[10px] text-brand-muted block uppercase font-bold">{quote && step === 3 ? 'Total Payable' : 'Items'}</span>
             <span className="text-base font-black text-brand-dark">
-              {quote && step === 3 ? rupee(quote.total_paise) : `${cart.reduce((n, i) => n + i.quantity, 0)} items`}
+              {quote && step === 3 ? rupee(quote.total_paise) : formatItemCount(cart.reduce((n, i) => n + i.quantity, 0))}
             </span>
           </div>
 

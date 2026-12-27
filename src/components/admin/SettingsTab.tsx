@@ -1,15 +1,50 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { StoreSettings } from '../../types';
 import { BusinessSettingsPanel } from './BusinessSettingsPanel';
 import { DeliverySettingsPanel } from './DeliverySettingsPanel';
-import { Save, Store, Truck, Bell, Sparkles, MapPin, Phone, Mail } from 'lucide-react';
+import { Save, Store, Truck, Sparkles, Loader2 } from 'lucide-react';
 
 export const SettingsTab: React.FC = () => {
-  const { settings, updateSettings, showToast } = useStore();
+  const { settings, settingsLoaded, updateSettings } = useStore();
 
   const [form, setForm] = useState<StoreSettings>({ ...settings });
   const [pincodesString, setPincodesString] = useState(settings.serviceablePincodes.join(', '));
+  const [syncedFromServer, setSyncedFromServer] = useState(settingsLoaded);
+
+  useEffect(() => {
+    if (settingsLoaded && !syncedFromServer) {
+      setForm({ ...settings });
+      setPincodesString(settings.serviceablePincodes.join(', '));
+      setSyncedFromServer(true);
+    }
+  }, [settings, settingsLoaded, syncedFromServer]);
+
+  if (!settingsLoaded) {
+    return (
+      <div className="space-y-5" role="status" aria-live="polite">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-black text-brand-dark tracking-tight">
+            Store & Business Settings
+          </h2>
+          <p className="text-xs text-brand-muted flex items-center gap-1.5 mt-1">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-green" />
+            <span>Loading current store settings…</span>
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {[0, 1].map((i) => (
+            <div key={i} className="bg-white p-5 rounded-2xl border border-brand-border space-y-3 animate-pulse">
+              <div className="h-4 w-40 bg-gray-200 rounded" />
+              <div className="h-12 w-full bg-gray-100 rounded-xl" />
+              <div className="h-9 w-full bg-gray-100 rounded-xl" />
+              <div className="h-9 w-full bg-gray-100 rounded-xl" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();

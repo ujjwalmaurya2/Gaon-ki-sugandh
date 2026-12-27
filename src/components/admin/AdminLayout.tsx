@@ -139,8 +139,10 @@ export const AdminLayout: React.FC = () => {
       <header className="gks-admin-header bg-brand-green text-white px-4 sm:px-6 py-2.5 flex items-center justify-between border-b border-brand-greenDark shadow-sm sticky top-0 z-30">
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Open admin menu" aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Close admin menu' : 'Open admin menu'}
+            aria-expanded={mobileMenuOpen}
             className="md:hidden p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -174,7 +176,9 @@ export const AdminLayout: React.FC = () => {
 
           {/* Return to Customer Store */}
           <button
+            type="button"
             onClick={() => setActiveView('store')}
+            aria-label="View customer store"
             className="px-3.5 py-1.5 bg-brand-yellow hover:bg-yellow-400 text-brand-dark rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
           >
             <Store className="w-4 h-4" />

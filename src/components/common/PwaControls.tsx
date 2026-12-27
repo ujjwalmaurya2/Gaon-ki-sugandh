@@ -30,11 +30,13 @@ export function PwaControls() {
     const prompt = (e:Event) => { e.preventDefault(); setInstall(e as InstallEvent); };
     const done = () => { setInstalled(true); setInstall(null); };
     const preference = () => setPref(notificationPreference());
+    const openPanel = () => setPanel(true);
     window.addEventListener('gks-push-preference',preference);
+    window.addEventListener('gks-open-app-options',openPanel);
     window.addEventListener('online',network); window.addEventListener('offline',network);
     window.addEventListener('gks-catalogue-sync',sync); window.addEventListener('gks-update-ready',ready);
     window.addEventListener('beforeinstallprompt',prompt); window.addEventListener('appinstalled',done);
-    return () => { window.removeEventListener('gks-push-preference',preference); window.removeEventListener('online',network); window.removeEventListener('offline',network); window.removeEventListener('gks-catalogue-sync',sync); window.removeEventListener('gks-update-ready',ready); window.removeEventListener('beforeinstallprompt',prompt); window.removeEventListener('appinstalled',done); };
+    return () => { window.removeEventListener('gks-push-preference',preference); window.removeEventListener('gks-open-app-options',openPanel); window.removeEventListener('online',network); window.removeEventListener('offline',network); window.removeEventListener('gks-catalogue-sync',sync); window.removeEventListener('gks-update-ready',ready); window.removeEventListener('beforeinstallprompt',prompt); window.removeEventListener('appinstalled',done); };
   },[]);
   useEffect(() => {
     if (!pushConfigured || pref || !('Notification' in window) || Notification.permission !== 'default' || (ios && !installed)) return;
@@ -59,9 +61,10 @@ export function PwaControls() {
     catch { setNote('Use your browser menu to install this app.'); setPanel(true); }
   };
   const saved = readCatalogue();
+  const showNetworkBanner = !online || (stale && store.activeView === 'store' && store.catalogueStatus === 'ready');
   return <>
-    {(!online || stale) && <div className="gks-network" role="status"><WifiOff size={15}/><span>{!online ? 'You’re offline' : 'Showing saved products'} · Prices and stock need reconfirmation.{saved && ` Last synced ${new Date(saved.syncedAt).toLocaleString()}.`} Reconnect to checkout.</span></div>}
-    {!modalOpen && <div className={`gks-app-tools ${store.cartCount ? 'gks-app-tools--cart' : ''}`}>
+    {showNetworkBanner && <div className="gks-network" role="status"><WifiOff size={15}/><span>{!online ? 'You’re offline' : 'Showing saved products'}{store.activeView === 'orders' ? ' · Live order updates paused.' : ' · Prices and stock need reconfirmation.'}{saved && ` Last synced ${new Date(saved.syncedAt).toLocaleString()}.`} {store.activeView === 'orders' ? 'Reconnect to refresh orders.' : 'Reconnect to checkout.'}</span></div>}
+    {!modalOpen && <div className={`gks-app-tools ${store.cartCount ? 'gks-app-tools--cart' : ''} ${(!update && !(optIn && !pref) && !(!installed && !dismissed && (install || ios))) ? 'gks-app-tools--bell-only' : ''}`}>
       {update && <div className="gks-app-update"><span>Fresh app update</span><button onClick={()=>setPanel(true)}><RefreshCw size={13}/> Review</button></div>}
       {optIn && !pref && <div className="gks-notification-invite"><strong>Stay close to your pantry.</strong><p>Fresh offers, new products and store updates.</p><button onClick={()=>{setPanel(true);setOptIn(false);}}>Notification options</button><button onClick={()=>{deferNotifications();setPref('later');setOptIn(false);}}>Not now</button></div>}
       <div className="gks-app-tools__row">

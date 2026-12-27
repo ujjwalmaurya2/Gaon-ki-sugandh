@@ -72,29 +72,29 @@ export const StoreOffersSection: React.FC = () => {
         )}
       </div>
 
-      {/* Banners Grid: 3 compact side-by-side boxes on mobile, full cards on tablet/desktop */}
-      <div className="grid grid-cols-3 md:grid-cols-2 lg:grid-cols-3 gap-1.5 md:gap-3.5">
+      {/* Banners Strip: readable horizontal snap cards on mobile, full grid on tablet/desktop */}
+      <div className="flex md:grid md:grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-3.5 overflow-x-auto md:overflow-visible no-scrollbar snap-x snap-mandatory pb-1 md:pb-0 -mx-2.5 px-2.5 md:mx-0 md:px-0">
         {activeOffers.map((offer) => {
           const isCurrentActive = activeOfferFilter === offer.id;
 
           return (
             <div
               key={offer.id}
-              className={`rounded-xl md:rounded-2xl p-2 md:p-5 text-white bg-gradient-to-br ${
+              className={`w-[262px] shrink-0 snap-start md:w-auto md:shrink rounded-2xl p-4 md:p-5 text-white bg-gradient-to-br ${
                 offer.bannerGradient || 'from-emerald-700 via-emerald-600 to-green-700'
               } shadow-sm md:shadow-md relative overflow-hidden transition-all duration-300 hover:shadow-lg flex flex-col justify-between min-w-0 ${
                 isCurrentActive ? 'ring-2 md:ring-3 ring-brand-yellow scale-[1.01]' : ''
               }`}
             >
               {/* Top Row: Badge & Discount Pill */}
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-1 md:gap-2 mb-1 md:mb-2">
-                <span className="self-start px-1.5 md:px-2.5 py-0.5 rounded-full text-[7px] md:text-[10px] font-black uppercase tracking-tight md:tracking-wider bg-brand-yellow text-brand-dark shadow-xs truncate max-w-full">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-brand-yellow text-brand-dark shadow-xs whitespace-nowrap">
                   {offer.badgeText}
                 </span>
 
-                <div className="self-start px-1.5 md:px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-white text-[8px] md:text-[11px] font-black flex items-center gap-0.5 md:gap-1 border border-white/20">
-                  <Percent className="w-2.5 h-2.5 md:w-3 md:h-3 text-brand-yellow shrink-0" />
-                  <span className="truncate">
+                <div className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-white text-[11px] font-black flex items-center gap-1 border border-white/20 shrink-0">
+                  <Percent className="w-3 h-3 text-brand-yellow shrink-0" />
+                  <span className="whitespace-nowrap">
                     {offer.offerType === 'percent'
                       ? `${offer.discountValue}% OFF`
                       : offer.offerType === 'flat'
@@ -105,18 +105,18 @@ export const StoreOffersSection: React.FC = () => {
               </div>
 
               {/* Title & Tagline */}
-              <div className="my-0.5 md:my-1.5 space-y-0.5 md:space-y-1 min-w-0">
-                <h4 className="text-[10.5px] leading-tight md:text-lg md:leading-snug font-black drop-shadow-sm line-clamp-2">
+              <div className="my-1 space-y-1 min-w-0">
+                <h4 className="text-base md:text-lg leading-snug font-black drop-shadow-sm">
                   {offer.title}
                 </h4>
-                <p className="text-[8.5px] leading-tight md:text-xs md:leading-relaxed text-white/90 font-medium line-clamp-2">
+                <p className="text-xs leading-relaxed text-white/90 font-medium line-clamp-2">
                   {offer.subtitle}
                 </p>
               </div>
 
               {/* Bottom CTA Row */}
-              <div className="mt-1.5 md:mt-4 pt-1.5 md:pt-3 border-t border-white/20 flex flex-col md:flex-row md:items-center md:justify-between gap-1 md:gap-2">
-                <span className="text-[8px] md:text-[10px] text-white/85 font-semibold truncate">
+              <div className="mt-3 pt-2.5 border-t border-white/20 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-white/90 font-semibold whitespace-nowrap">
                   {offer.minOrderValue
                     ? `Min cart ₹${offer.minOrderValue}`
                     : 'Selected packs'}
@@ -124,14 +124,14 @@ export const StoreOffersSection: React.FC = () => {
 
                 <button
                   onClick={() => handleSelectOffer(offer)}
-                  className={`w-full md:w-auto justify-center px-1.5 md:px-3.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[8.5px] md:text-xs font-black shadow-sm flex items-center gap-0.5 md:gap-1.5 transition-all active:scale-95 cursor-pointer truncate ${
+                  className={`justify-center px-3 py-1.5 rounded-xl text-xs font-black shadow-sm flex items-center gap-1 transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 ${
                     isCurrentActive
                       ? 'bg-brand-yellow text-brand-dark hover:bg-yellow-400 font-black'
                       : 'bg-white hover:bg-emerald-50 text-brand-dark'
                   }`}
                 >
-                  <span className="truncate">{isCurrentActive ? 'Applied ✓' : offer.ctaLabel || 'Shop Offer'}</span>
-                  <ArrowRight className="w-2.5 h-2.5 md:w-3.5 md:h-3.5 shrink-0" />
+                  <span>{isCurrentActive ? 'Applied ✓' : offer.ctaLabel || 'Shop Offer'}</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </button>
               </div>
 
