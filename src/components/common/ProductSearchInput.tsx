@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Search, X } from 'lucide-react';
 
-const SUGGESTIONS = ['mamra badaam', 'desi gud', 'basmati rice', 'arhar daal', 'Hathras hing', 'wheat aata', 'kaju'];
+const SUGGESTIONS = [
+  'chawal (rice)',
+  'kaju (cashew)',
+  'desi gud',
+  'sarson tel',
+  'mamra badaam',
+  'Hathras hing',
+  'बादाम',
+  'दाल',
+  'wheat aata',
+];
 
 /** One accessible input, reused at both header breakpoints. Never changes typed text. */
 export function ProductSearchInput({ value, onChange, compact = false }: { value: string; onChange: (value: string) => void; compact?: boolean }) {

@@ -14,6 +14,8 @@ import {
   StoreContactSection,
 } from './BrandStorySections';
 import { Footer } from './Footer';
+import { POPULAR_SEARCH_CHIPS, scoreProductSearch } from '../../utils/productSearch';
+import { formatItemCount } from '../../utils/uiFixes';
 import { 
   ArrowUpDown, 
   Search, 
@@ -41,13 +43,17 @@ export const StoreView: React.FC = () => {
 
   // Filter & Sort logic
   const filteredProducts = useMemo(() => {
-    return products.filter((prod) => {
+    const trimmedQuery = searchQuery.trim();
+    const isSearching = trimmedQuery.length > 0;
+    const scored: { product: typeof products[number]; score: number }[] = [];
+
+    for (const prod of products) {
       // Available flag
-      if (!prod.isAvailable) return false;
+      if (!prod.isAvailable) continue;
 
       // Category filter
       if (selectedCategory !== 'all' && prod.category !== selectedCategory) {
-        return false;
+        continue;
       }
 
       // Active Offer filter
@@ -57,39 +63,41 @@ export const StoreView: React.FC = () => {
           activeOffer.applicableCategories.length > 0 &&
           !activeOffer.applicableCategories.includes('all' as any)
         ) {
-          if (!activeOffer.applicableCategories.includes(prod.category)) return false;
+          if (!activeOffer.applicableCategories.includes(prod.category)) continue;
         }
       }
 
       // In-stock filter
       if (inStockOnly) {
         const hasStock = prod.variants.some((v) => v.stock > 0);
-        if (!hasStock) return false;
+        if (!hasStock) continue;
       }
 
-      // Search query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const matchesName = prod.name.toLowerCase().includes(q);
-        const matchesHindi = prod.hindiName.toLowerCase().includes(q);
-        const matchesCategory = prod.category.toLowerCase().includes(q);
-        const matchesOrigin = prod.origin.toLowerCase().includes(q);
-        const matchesTags = prod.tags?.some((t) => t.toLowerCase().includes(q));
-        if (!matchesName && !matchesHindi && !matchesCategory && !matchesOrigin && !matchesTags) {
-          return false;
-        }
+      // Smart search query (English, Hinglish, Hindi Devanagari & typo tolerant)
+      let score = 0;
+      if (isSearching) {
+        score = scoreProductSearch(prod, trimmedQuery);
+        if (score <= 0) continue;
       }
 
-      return true;
-    }).sort((a, b) => {
-      const aPrice = a.variants[0]?.sellingPrice || 0;
-      const bPrice = b.variants[0]?.sellingPrice || 0;
+      scored.push({ product: prod, score });
+    }
+
+    scored.sort((a, b) => {
+      const aPrice = a.product.variants[0]?.sellingPrice || 0;
+      const bPrice = b.product.variants[0]?.sellingPrice || 0;
 
       if (sortBy === 'price-asc') return aPrice - bPrice;
       if (sortBy === 'price-desc') return bPrice - aPrice;
-      // "Popularity": featured first, then the owner's catalogue order (no review data exists).
-      return Number(b.isFeatured) - Number(a.isFeatured) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+      // When searching, rank best relevance match first; tie-break by featured & catalogue order.
+      if (isSearching && b.score !== a.score) return b.score - a.score;
+      return (
+        Number(b.product.isFeatured) - Number(a.product.isFeatured) ||
+        (a.product.sortOrder ?? 0) - (b.product.sortOrder ?? 0)
+      );
     });
+
+    return scored.map((entry) => entry.product);
   }, [products, selectedCategory, searchQuery, inStockOnly, sortBy, activeOffer]);
 
   // Best Sellers collection
@@ -175,7 +183,7 @@ export const StoreView: React.FC = () => {
                   : 'Products'}
               </span>
               <span className="text-[10px] shrink-0 font-medium text-brand-muted">
-                {filteredProducts.length} items
+                {formatItemCount(filteredProducts.length)}
               </span>
             </h2>
             {searchQuery && (
@@ -229,8 +237,24 @@ export const StoreView: React.FC = () => {
             </div>
             <h3 className="text-base font-bold text-brand-dark">No matching products found</h3>
             <p className="text-xs text-brand-muted">
-              We couldn't find any products matching your current filters. Try searching for "mamra badaam", "arhar daal", "basmati", or "hing".
+              Try searching in English, Hinglish, or Hindi — like &ldquo;chawal&rdquo;, &ldquo;kaju&rdquo;, &ldquo;desi gud&rdquo;, or &ldquo;सरसों तेल&rdquo;.
             </p>
+            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+              {POPULAR_SEARCH_CHIPS.map((chip) => (
+                <button
+                  key={chip.query}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    setInStockOnly(false);
+                    setSearchQuery(chip.query);
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-brand-bg border border-brand-border text-[11px] font-semibold text-brand-dark hover:border-brand-green hover:bg-brand-greenLight/50 transition-colors cursor-pointer"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
             <button
               onClick={() => {
                 setSearchQuery('');
