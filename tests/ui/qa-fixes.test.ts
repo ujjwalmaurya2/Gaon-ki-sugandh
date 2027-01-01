@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  formatDeliveryEstimatePhrase,
   formatItemCount,
   formatLocationSourceLabel,
   isBelowMinimumOrder,
@@ -105,4 +106,15 @@ test('delivery location source labels format raw internal codes cleanly', () => 
   assert.equal(formatLocationSourceLabel('map_pin'), 'Map Pin');
   assert.equal(formatLocationSourceLabel('manual'), 'Manual');
   assert.equal(formatLocationSourceLabel(null), 'Pin');
+});
+
+test('delivery estimate phrasing avoids awkward wording for Same-Day Delivery', () => {
+  assert.equal(formatDeliveryEstimatePhrase('Same-Day Delivery', 'detail'), 'Same-Day Delivery');
+  assert.equal(formatDeliveryEstimatePhrase('Same-Day Delivery', 'arrival'), 'Same-Day Delivery');
+  assert.equal(formatDeliveryEstimatePhrase('Same day', 'detail'), 'Same day delivery');
+  assert.equal(formatDeliveryEstimatePhrase('Next-Day Delivery', 'arrival'), 'Next-Day Delivery');
+  assert.equal(formatDeliveryEstimatePhrase('1-2 Hours', 'detail'), 'Delivery in 1-2 Hours');
+  assert.equal(formatDeliveryEstimatePhrase('1-2 Hours', 'arrival'), 'Arriving in 1-2 Hours');
+  assert.equal(formatDeliveryEstimatePhrase('15-20 Mins', 'detail'), 'Delivery in 15-20 Mins');
+  assert.equal(formatDeliveryEstimatePhrase('  ', 'detail'), '');
 });

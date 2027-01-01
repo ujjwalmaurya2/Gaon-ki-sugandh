@@ -77,10 +77,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         )}
 
         {/* Delivery Time Badge */}
-        <div className="absolute bottom-1.5 left-1.5 bg-white/90 backdrop-blur-xs text-brand-dark text-[9px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-xs">
-          <Clock className="w-2.5 h-2.5 text-brand-green" />
-          <span>{settings.estimatedDeliveryTime}</span>
-        </div>
+        {settings.estimatedDeliveryTime && (
+          <div className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] bg-white/90 backdrop-blur-xs text-brand-dark text-[9px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-xs">
+            <Clock className="w-2.5 h-2.5 text-brand-green shrink-0" />
+            <span className="truncate">{settings.estimatedDeliveryTime}</span>
+          </div>
+        )}
 
         {/* Low Stock Warning */}
         {isLowStock && !isOutOfStock && (

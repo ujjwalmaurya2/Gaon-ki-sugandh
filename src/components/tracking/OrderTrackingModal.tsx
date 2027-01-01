@@ -3,6 +3,7 @@ import { useStore } from '../../context/StoreContext';
 import { OrderStatus } from '../../types';
 import { useOrderUpdates } from '../../hooks/useOrderUpdates';
 import { fetchTrackedOrder } from '../../services/orders';
+import { formatDeliveryEstimatePhrase } from '../../utils/uiFixes';
 import { 
   X, 
   CheckCircle2, 
@@ -183,7 +184,7 @@ export const OrderTrackingModal: React.FC = () => {
                 </span>
                 <h4 className="text-lg font-black text-brand-dark flex items-center gap-1.5">
                   <Clock className="w-5 h-5 text-brand-green animate-pulse" />
-                  <span>Arriving in {settings.estimatedDeliveryTime}</span>
+                  <span>{formatDeliveryEstimatePhrase(settings.estimatedDeliveryTime, 'arrival')}</span>
                 </h4>
                 <p className="text-xs text-brand-muted mt-0.5 font-medium">
                   Estimated by the store; actual time may vary

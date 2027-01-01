@@ -64,3 +64,23 @@ export function popCheckoutStep(history: (1 | 2 | 3)[]): { prevStep: 1 | 2 | 3 |
   const nextHistory = history.slice(0, -1);
   return { prevStep: nextHistory[nextHistory.length - 1], nextHistory };
 }
+
+/**
+ * Formats a store delivery estimate string naturally for UI sentences.
+ * Avoids awkward phrases like "Delivery in Same-Day Delivery" or "Arriving in Same-Day Delivery".
+ */
+export function formatDeliveryEstimatePhrase(
+  estimate: string,
+  context: 'detail' | 'arrival',
+): string {
+  const clean = estimate.trim();
+  if (!clean) return '';
+  const isDuration =
+    /\b(min|mins|minute|minutes|hr|hrs|hour|hours|day|days)\b/i.test(clean) &&
+    !/\bsame[\s-]*day\b/i.test(clean) &&
+    !/\bnext[\s-]*day\b/i.test(clean);
+  if (isDuration) {
+    return context === 'arrival' ? `Arriving in ${clean}` : `Delivery in ${clean}`;
+  }
+  return /\bdelivery\b/i.test(clean) ? clean : `${clean} delivery`;
+}

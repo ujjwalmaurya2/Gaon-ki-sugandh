@@ -13,7 +13,7 @@ export const PREVIEW_SETTINGS: StoreSettings = {
   handlingFee: 5,
   minimumOrderValue: 99,
   serviceablePincodes: ['211001'],
-  estimatedDeliveryTime: '15-20 Mins',
+  estimatedDeliveryTime: 'Same-Day Delivery',
   currencySymbol: '₹',
   promoBannerText: 'A War Against Adulteration. A Commitment to Better Food Choices.',
   promoBannerSubtext: 'Discover traditional oils, desi jaggery, grains, pulses and more.',

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { CATEGORIES } from '../../data/mockData';
 import { ProductImageFrame } from './ProductImageFrame';
+import { formatDeliveryEstimatePhrase } from '../../utils/uiFixes';
 import { ProductPrice } from './ProductPrice';
 import { ProductNutritionTable } from './ProductNutritionTable';
 import {
@@ -147,10 +148,12 @@ export const ProductDetailModal: React.FC = () => {
                     {discountPercent}% OFF
                   </div>
                 )}
-                <div className="absolute bottom-2 left-2 bg-white/90 backdrop-blur-sm text-brand-dark text-xs font-extrabold px-2 py-1 rounded-lg flex items-center gap-1 shadow-xs">
-                  <Clock className="w-3.5 h-3.5 text-brand-green" />
-                  <span>Delivery in {settings.estimatedDeliveryTime}</span>
-                </div>
+                {settings.estimatedDeliveryTime && (
+                  <div className="absolute bottom-2 left-2 bg-white/90 backdrop-blur-sm text-brand-dark text-xs font-extrabold px-2 py-1 rounded-lg flex items-center gap-1 shadow-xs">
+                    <Clock className="w-3.5 h-3.5 text-brand-green shrink-0" />
+                    <span>{formatDeliveryEstimatePhrase(settings.estimatedDeliveryTime, 'detail')}</span>
+                  </div>
+                )}
               </div>
 
               <div className="mt-3 p-3 bg-brand-bg rounded-xl border border-brand-border space-y-1 text-xs text-brand-muted">
