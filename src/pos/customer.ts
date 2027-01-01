@@ -45,3 +45,40 @@ export function isLoyaltyEligible(
 export function formatShortCustomerId(id: string): string {
   return `#${id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase()}`;
 }
+
+export interface PosCustomerValidation {
+  valid: boolean;
+  name: string;
+  phone: string | null;
+  nameError: string | null;
+  phoneError: string | null;
+  message: string | null;
+}
+
+/**
+ * Validates mandatory customer details required before collecting any POS payment.
+ * Requires a valid 10-digit Indian mobile number and a non-empty customer name.
+ */
+export function validatePosCustomer(
+  rawName: string | null | undefined,
+  rawPhone: string | null | undefined
+): PosCustomerValidation {
+  const name = String(rawName ?? '').trim();
+  const phone = normalizeIndianPhone(rawPhone);
+  const phoneError = phone ? null : 'Enter a valid 10-digit mobile number.';
+  const nameError = name.length >= 2 ? null : 'Enter the customer name (at least 2 characters).';
+
+  const message =
+    phoneError && nameError
+      ? 'Enter customer mobile number (10 digits) and name before collecting payment.'
+      : phoneError ?? nameError;
+
+  return {
+    valid: !phoneError && !nameError,
+    name,
+    phone,
+    nameError,
+    phoneError,
+    message,
+  };
+}

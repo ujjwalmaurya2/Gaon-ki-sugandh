@@ -15,6 +15,7 @@ import {
 import {
   normalizeIndianPhone,
   formatShortCustomerId,
+  validatePosCustomer,
   type PosCustomerLookupResult,
 } from '../../pos/customer';
 import { lookupPosBarcode } from '../../services/barcodes';
@@ -104,8 +105,15 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
   const [customerLookup, setCustomerLookup] = useState<PosCustomerLookupResult | null>(null);
   const [isLookingUpCustomer, setIsLookingUpCustomer] = useState(false);
   const customerNameInputRef = useRef<HTMLInputElement>(null);
+  const customerPhoneInputRef = useRef<HTMLInputElement>(null);
+  const [showCustomerValidation, setShowCustomerValidation] = useState(false);
   const lastLookupPhoneRef = useRef<string | null>(null);
   const autoFilledNameRef = useRef<string | null>(null);
+
+  const customerValidation = useMemo(
+    () => validatePosCustomer(customerName, customerPhone),
+    [customerName, customerPhone],
+  );
 
   useEffect(() => {
     const normalized = normalizeIndianPhone(customerPhone);
@@ -156,13 +164,31 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
     };
   }, [customerPhone]);
 
-  const handleWalkInSkip = () => {
+  const resetCustomerFields = () => {
     lastLookupPhoneRef.current = null;
     autoFilledNameRef.current = null;
     setCustomerPhone('');
     setCustomerName('');
     setCustomerLookup(null);
     setIsLookingUpCustomer(false);
+    setShowCustomerValidation(false);
+  };
+
+  const ensureCustomerDetails = (): boolean => {
+    const check = validatePosCustomer(customerName, customerPhone);
+    if (check.valid) {
+      setShowCustomerValidation(false);
+      return true;
+    }
+    setShowCustomerValidation(true);
+    setMobilePosPane('bill');
+    if (check.phoneError) customerPhoneInputRef.current?.focus();
+    else if (check.nameError) customerNameInputRef.current?.focus();
+    showToast(
+      check.message ?? 'Enter customer mobile number and name before collecting payment.',
+      'warning',
+    );
+    return false;
   };
 
   // Payment recording modal state
@@ -250,7 +276,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
   const clearPosCart = (force = false) => {
     if (!force && !canEdit()) return;
     commitCart([]);
-    handleWalkInSkip();
+    resetCustomerFields();
     setCustomerNotes('');
   };
   const finishSale = (sale: OfflineSale) => {
@@ -344,6 +370,9 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
         showToast('Add items to the bill first', 'warning');
         return;
       }
+      if (!pending && !ensureCustomerDetails()) {
+        return;
+      }
       const priced = await quotePosSale(
         cartRef.current.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
       );
@@ -386,6 +415,10 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
       showToast('Review current server prices before recording.', 'warning');
       return;
     }
+    if (!pending && !ensureCustomerDetails()) {
+      return;
+    }
+    const validatedCustomer = validatePosCustomer(customerName, customerPhone);
     if (payMethod === 'razorpay_qr') {
       try {
         saveQrKey(billKey);
@@ -393,8 +426,8 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
           items: cartRef.current.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
           expected_total_paise: quote.total_paise,
           contact: {
-            name: customerName.trim(),
-            phone: customerPhone.trim(),
+            name: validatedCustomer.name,
+            phone: validatedCustomer.phone ?? customerPhone.trim(),
             note: customerNotes.trim(),
           },
         });
@@ -434,8 +467,8 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
         items: savedPending.items,
         method: payMethod,
         reference: payReference.trim(),
-        customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
+        customerName: validatedCustomer.name,
+        customerPhone: validatedCustomer.phone ?? customerPhone.trim(),
         note: customerNotes.trim(),
         idempotencyKey: billKey,
         expectedTotalPaise: quote.total_paise,
@@ -631,7 +664,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
       {profile?.id && <PosDrafts key={profile.id} account={profile.id} items={posCart} products={products}
         locked={!!pending || !!qrKey || isRecording || isQuoting || isPaymentModalOpen || !!receiptToView}
         onError={message => showToast(message, 'warning')}
-        onRestore={items => { if (canEdit()) { commitCart(items); setBillKey(newKey()); setCustomerName(''); setCustomerPhone(''); setCustomerNotes(''); } }} />}
+        onRestore={items => { if (canEdit()) { commitCart(items); setBillKey(newKey()); resetCustomerFields(); setCustomerNotes(''); } }} />}
       {!online && (
         <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs">
           Offline: cached barcode lookup and cart drafts only. Stock and prices may be stale.
@@ -853,7 +886,7 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
                   <div>
                     <h3 className="text-sm font-black text-brand-dark">Active POS Bill</h3>
                     <p className="text-[10px] text-brand-muted">
-                      Walk-in Customer / Offline Counter
+                      Customer name &amp; mobile required
                     </p>
                   </div>
                 </div>
@@ -869,30 +902,45 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
                 )}
               </div>
 
-              {/* Customer Details Form (Phone-First Unique Lookup & Loyalty) */}
+              {/* Customer Details Form (Mandatory Phone-First Unique Lookup & Loyalty) */}
               <div className="p-3 bg-brand-bg rounded-xl border border-brand-border space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-[10px] font-black uppercase text-brand-muted tracking-wider">
-                    Customer Information
+                    Customer Information <span className="text-red-600">*</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleWalkInSkip}
-                    className="text-[10px] font-bold text-brand-green hover:underline"
-                  >
-                    Walk-in / Skip
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="px-1.5 py-0.5 rounded bg-red-50 border border-red-200 text-[9px] font-black uppercase text-red-700">
+                      Required
+                    </span>
+                    {(customerPhone || customerName) && !pending && !qrKey && (
+                      <button
+                        type="button"
+                        onClick={resetCustomerFields}
+                        className="text-[10px] font-bold text-brand-muted hover:text-brand-dark underline"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="relative">
                     <Phone className="w-3 h-3 text-brand-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
                     <input
+                      ref={customerPhoneInputRef}
                       type="tel"
+                      required
+                      aria-required="true"
+                      aria-invalid={showCustomerValidation && Boolean(customerValidation.phoneError)}
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
-                      placeholder="Mobile Number (10 digits)"
-                      aria-label="Mobile Number"
-                      className="w-full pl-7 pr-7 py-1.5 bg-white border border-brand-border rounded-lg text-xs font-semibold outline-none focus:border-brand-green"
+                      placeholder="Mobile Number (10 digits) *"
+                      aria-label="Mobile Number (required)"
+                      className={`w-full pl-7 pr-7 py-1.5 bg-white border rounded-lg text-xs font-semibold outline-none focus:border-brand-green ${
+                        showCustomerValidation && customerValidation.phoneError
+                          ? 'border-red-400 ring-1 ring-red-200'
+                          : 'border-brand-border'
+                      }`}
                     />
                     {isLookingUpCustomer && (
                       <Loader2 className="w-3 h-3 text-brand-green animate-spin absolute right-2 top-1/2 -translate-y-1/2" />
@@ -903,14 +951,26 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
                     <input
                       ref={customerNameInputRef}
                       type="text"
+                      required
+                      aria-required="true"
+                      aria-invalid={showCustomerValidation && Boolean(customerValidation.nameError)}
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Customer Name"
-                      aria-label="Customer Name"
-                      className="w-full pl-7 pr-2 py-1.5 bg-white border border-brand-border rounded-lg text-xs font-semibold outline-none focus:border-brand-green"
+                      placeholder="Customer Name *"
+                      aria-label="Customer Name (required)"
+                      className={`w-full pl-7 pr-2 py-1.5 bg-white border rounded-lg text-xs font-semibold outline-none focus:border-brand-green ${
+                        showCustomerValidation && customerValidation.nameError
+                          ? 'border-red-400 ring-1 ring-red-200'
+                          : 'border-brand-border'
+                      }`}
                     />
                   </div>
                 </div>
+                {showCustomerValidation && !customerValidation.valid && (
+                  <p role="alert" className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                    {customerValidation.message}
+                  </p>
+                )}
                 {isLookingUpCustomer && (
                   <div className="text-[10px] font-semibold text-brand-muted flex items-center gap-1">
                     <Loader2 className="w-3 h-3 animate-spin text-brand-green" />
@@ -1034,10 +1094,19 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
                     </div>
                   </div>
 
+                  {!pending && !qrKey && !customerValidation.valid && (
+                    <p
+                      role="status"
+                      className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center"
+                    >
+                      {customerValidation.message}
+                    </p>
+                  )}
+
                   <button
                     onClick={handleProceedToPayment}
-                    disabled={isQuoting || isRecording || !online}
-                    className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
+                    disabled={isQuoting || isRecording || !online || (!pending && !qrKey && !customerValidation.valid)}
+                    className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <IndianRupee className="w-4 h-4 text-brand-yellow shrink-0" />
                     <span>Collect ₹{cartSubtotal} & record payment</span>
@@ -1316,10 +1385,15 @@ export const PosTab: React.FC<{ active?: boolean; onAssignBarcode?: (code: strin
                   </div>}
 
                   <div className="pt-1">
+                    {!pending && !customerValidation.valid && (
+                      <p role="alert" className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2 mb-2 text-center">
+                        {customerValidation.message}
+                      </p>
+                    )}
                     <button
                       onClick={handleRecordSale}
-                      disabled={isRecording || !quote || !online}
-                      className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-2xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                      disabled={isRecording || !quote || !online || (!pending && !customerValidation.valid)}
+                      className="w-full py-3 bg-brand-green hover:bg-brand-greenDark text-white font-black text-sm rounded-2xl shadow-blinkit flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ShieldCheck className="w-4 h-4 text-brand-yellow" />
                       <span>
